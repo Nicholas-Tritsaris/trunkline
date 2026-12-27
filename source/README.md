@@ -1,0 +1,71 @@
+# Trunkline
+
+One map of a whole GitHub account. Every repository and gist is an island, folders are districts, files are tiles, and the roads between them are the links Trunkline finds in the code: imports, page and asset loads, shared packages, repositories that depend on each other, sites that link to each other, and files copied from one place to another.
+
+It is one page, https://blocksco.moe.page/gitthingy.html, with no server behind it. Visitors paste a read-only GitHub token to map their own account, private repositories included, or type any account name to map its public work.
+
+## Changing it
+
+1. Change the files in this folder. Never edit `../app.js`, `../app.css`, `../app.html` or `../../gitthingy.html` by hand, because the next build writes over them.
+2. `npm install` once, then `npm test`.
+3. `npm run build`. This puts the page together and gives it a new build number.
+4. Commit each change on its own, with a message that says what changed. GitHub Pages puts the main branch online within a few minutes.
+
+### The version number
+
+The corner of the page shows **Version 1.0 beta, build** and a random number. Both come from `version.json`, the only place they are kept.
+
+- **The number** looks after itself. `npm run build` picks a new random one whenever anything on the page has changed since the last build, and never one from the `used` list, so no two versions share a number. If nothing changed, the number stays.
+- **The name** is `name` in `version.json`. Change "1.0 beta" there, then build.
+
+## How tokens are kept safe
+
+- The other pages at blocksco.moe.page share an address with this one, and one of them loads a script from another company. So `gitthingy.html` only holds a frame with `sandbox` and **without** `allow-same-origin`. Trunkline then runs in an origin of its own, and no other page can read its memory, its contents or its storage. Never add `allow-same-origin`. Opened outside that frame, `app.html` refuses to start.
+- The token is held in one variable. It is never written to storage, to an address or to the page, and it goes when the page is closed, reloaded or signed out of.
+- The rules at the top of `app.html` let the page talk to `api.github.com` and `raw.githubusercontent.com` and to nothing else. Only the first ever gets the token.
+- The link on the start page opens GitHub's form for a fine-grained token with one permission filled in, Contents, read only, for 30 days.
+
+## How it reads GitHub
+
+| | |
+|---|---|
+| List of repositories | The account's public list, plus what GitHub lists for the token |
+| Files of a repository | One request to `git/trees`. A list too long for one answer is asked for folder by folder |
+| Text, with a token | GraphQL, up to 100 files a request. If a page cannot reach it, one file at a time from `git/blobs` |
+| Text, without a token | `raw.githubusercontent.com`, one file at a time, at most 4,000 files a repository |
+
+Archives would be quicker, but GitHub's download host refuses pages on other sites.
+
+GitHub allows 5,000 requests an hour with a token, counted separately for lists and for text, and 60 without one, which is enough for about 50 repositories.
+
+A computer reads up to 120 MB of text and 100,000 files in one repository, a phone 40 MB and 30,000 files. Files over 1 MB, lock files, minified files and third-party folders are drawn but not read. Links are found by reading the text, not by running it, and only the default branch is mapped.
+
+One token covers one owner. For an organisation's private repositories, make a token with the organisation as its Resource owner. GitHub does not say whether it lists secret gists for fine-grained tokens. If one is missing, paste its address under **Add something else**.
+
+## Using the map
+
+| | |
+|---|---|
+| Drag, wheel, pinch | Move and zoom |
+| Click | Select. What it uses and what uses it stay lit, everything else fades |
+| Double-click | Zoom to it |
+| Find box, `Ctrl+F` | Files, folders, packages and symbols. `sym:login`, `repo:site type:css` and `path:src/app` narrow it down |
+| Trace, `T` | Follow links one to five steps out or in |
+| Route, `R` | The shortest chain of links between two things, across repositories |
+| File menu | Save and reopen a map, save a picture, export GraphML for Gephi or yEd |
+
+It reads JavaScript, TypeScript, Vue, Svelte, Astro, HTML, CSS and Sass, Python, Lua and Luau, Java, Kotlin, C#, C and C++, Go, Rust, Ruby, PHP, Swift, Dart, shell, Markdown, JSON and YAML, plus package lists for npm, PyPI, Cargo, Go, Composer, RubyGems, NuGet, pub, Wally and GitHub Actions. Every other file still gets its place on the map.
+
+## What is where
+
+- `shell.html` and `app.html` are the outer page and the sealed one. `build.mjs` puts everything together.
+- `core/` finds the links: `scan.js` reads one file, `analyse.js` resolves links inside one repository, `unify.js` joins all repositories into one graph, `layout.js` places it.
+- `js/github.js` is everything said to GitHub. `js/reader.js` runs in the background and reads one repository at a time. `js/map/` draws the map on a canvas, and the rest of `js/` holds the panels, menus and dialogs. `css/trunkline.css` holds the whole look.
+- `../img/` has the pictures. `data/sample.json` is the map on the start page, made by `tools/make-sample.mjs`.
+- `test/github.js` stands in for GitHub, so the tests need no account.
+
+## Credits
+
+Icons: Silk by Mark James, http://www.famfamfam.com/lab/icons/silk/, Creative Commons Attribution 2.5.
+
+Ideas: GitVizz for graphs of a repository, Sourcetrail for reading code through its links, CodeCharta and Gource for code as a place. No code is shared with any of them. Not made by or connected with GitHub.
