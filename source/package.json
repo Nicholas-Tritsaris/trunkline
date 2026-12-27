@@ -1,0 +1,10 @@
+{
+  "name": "trunkline",
+  "description": "One map of every repository, folder, file and link in a GitHub account.",
+  "type": "module",
+  "private": true,
+  "license": "UNLICENSED",
+  "engines": { "node": ">=22" },
+  "scripts": { "build": "node build.mjs", "test": "node --test test/*.test.js" },
+  "devDependencies": { "esbuild": "^0.28.2" }
+}
