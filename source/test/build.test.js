@@ -1,0 +1,9 @@
+/** The page as it is published: what it is allowed to do, and its build number. */
+import test from 'node:test'; import assert from 'node:assert/strict'; import { mkdtempSync, readFileSync, rmSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join } from 'node:path'; import { build, nextVersion } from '../build.mjs';
+test('the published page: sealed frame, and only GitHub can be reached', async () => {
+  const out = mkdtempSync(join(tmpdir(), 'trunkline-')); await build({ out }); const f = n => readFileSync(join(out, n), 'utf8'), shell = f('gitthingy.html'), app = f('gitthingy/app.html'), js = f('gitthingy/app.js');
+  const box = shell.match(/sandbox="([^"]*)"/)[1].split(' '); assert.ok(box.includes('allow-scripts') && !box.includes('allow-same-origin') && !box.some(x => x.startsWith('allow-top'))); assert.ok(!/<script/.test(shell));
+  const rules = Object.fromEntries(app.match(/Policy" content="([^"]*)"/)[1].split('; ').map(r => [r.split(' ')[0], r.split(' ').slice(1)])); assert.deepEqual(rules['connect-src'], ['https://api.github.com', 'https://raw.githubusercontent.com']); assert.deepEqual(rules['default-src'], ["'none'"]); assert.deepEqual(rules['form-action'], ["'none'"]); assert.deepEqual(rules['script-src'], ['https://blocksco.moe.page/gitthingy/app.js']);
+  assert.ok(!/localStorage\.setItem\([^)]*token|sessionStorage|document\.cookie|indexedDB|{{/.test(js + app + shell)); assert.ok(!js.includes('window.trunkline=')); rmSync(out, { recursive: true });
+});
+test('build numbers: the same page keeps its number, a changed one gets a number never used before', () => { let v = { name: '1.0 beta', build: 0, used: [], of: '' }; const seen = new Set(); for (let i = 0; i < 300; i++) { const w = nextVersion(v, 'content ' + i); assert.ok(w.build >= 10000 && w.build <= 99999 && !seen.has(w.build)); seen.add(w.build); assert.equal(nextVersion(w, 'content ' + i), w); v = w; } });
