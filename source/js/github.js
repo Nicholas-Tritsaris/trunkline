@@ -109,11 +109,11 @@ export class GitHub {
   }
 
   /** One repository as the analyser wants it. `unread` counts files that are drawn by size but were not read. */
-  async files(id, branch, { limits = LIMITS, onBytes, signal } = {}) {
-    const all = await this.tree(id, branch, limits.files, signal), want = [], left = new Set(); let held = 0, unread = 0, bytes = 0, seen = 0;
+  async files(id, branch, { limits = LIMITS, onRead, signal } = {}) {
+    const all = await this.tree(id, branch, limits.files, signal), want = [], left = new Set(); let held = 0, unread = 0, seen = 0;
     const rank = f => (TYPES[typeOf(f.path.slice(f.path.lastIndexOf('/') + 1))].scan ? 0 : 1);
     for (const f of all.filter(f => TYPES[typeOf(f.path.slice(f.path.lastIndexOf('/') + 1))].text && f.size && f.size <= MAX_READ && !VENDOR.test(f.path) && !SKIP.test(f.path)).sort((a, b) => rank(a) - rank(b) || a.size - b.size)) { if (held + f.size > limits.text || (this.open && want.length >= OPEN_FILES)) { unread++; continue; } held += f.size; want.push(f); left.add(f); }
-    const got = new Map(); await this.texts(id, branch, want, (f, t) => { got.set(f, t); left.delete(f); bytes += f.size; if (bytes - seen > 5e5) { seen = bytes; onBytes?.(bytes, held); } }, signal);
+    const got = new Map(); await this.texts(id, branch, want, (f, t) => { got.set(f, t); left.delete(f); if (got.size - seen >= 50) { seen = got.size; onRead?.(got.size, want.length); } }, signal);
     return { entries: all.map(f => { const h = f.sha.slice(0, 16), t = got.get(f); return !f.size ? { path: f.path, size: 0, text: '', hash: h } : typeof t === 'string' ? { path: f.path, size: f.size, text: t, hash: h } : t ? toEntry(f.path, f.size, t, h) : { path: f.path, size: f.size, text: null, hash: h, big: !got.has(f) }; }), unread: unread + left.size };
   }
 

@@ -66,7 +66,7 @@ export function makeMap(gh, items, { had, log = () => { }, busy = () => { } } = 
   (async () => {
     let fatal = ''; try {
       ({ rate } = await readAll(gh, items, { had, signal: stop.signal, on: m => {
-        const r = by.get(m.id); if (m.t === 'begin') { r.state = 'run'; r.text = 'Downloading and reading'; list.reveal(rows.indexOf(r)); } else if (m.t === 'bytes') { r.text = m.bytes < 0 ? 'Finding links' : `Reading, ${bytes(m.bytes)} of ${bytes(m.of)}`; list.paint(); return; } else if (m.t === 'wait') { r.text = m.wait ? 'GitHub asked for a short pause' : 'Reading again'; list.paint(); return; }
+        const r = by.get(m.id); if (m.t === 'begin') { r.state = 'run'; r.text = 'Downloading and reading'; list.reveal(rows.indexOf(r)); } else if (m.t === 'read') { r.text = m.read < 0 ? 'Finding links' : `${n(m.read)} of ${plural(m.of, 'file')} read`; list.paint(); return; } else if (m.t === 'wait') { r.text = m.wait ? 'GitHub asked for a short pause' : 'Reading again'; list.paint(); return; }
         else if (m.t === 'shard') { shards.push(m.shard); done++; r.state = 'ok'; r.text = `${plural(m.shard.files.length, 'file')}${m.cached ? ', unchanged since last time' : ''}${m.unread ? `, ${n(m.unread)} drawn but not read` : ''}`; log(`${r.name}: ${r.text}${m.unread ? (gh.open ? '. With a token more of it can be read.' : '. This repository holds more text than this browser can read at once.') : ''}`, 'info'); }
         else if (m.t === 'problem') { done++; problems++; r.state = 'bad'; r.text = m.message; log(`${r.name}: ${m.message}`, 'bad'); } else if (m.t === 'halt') { fatal = m.message; ended ||= m.status === 401; } tick();
       } }));

@@ -11,13 +11,13 @@ const same = (a, b) => a && a.meta.pushed && a.meta.pushed === b.meta.pushed && 
 
 /**
  * @param {Map} had what is on the map already: a repository nobody has pushed to since is not fetched again
- * @param on called with { t: 'begin' | 'bytes' | 'wait' | 'shard' | 'problem' | 'halt', id, ... }
+ * @param on called with { t: 'begin' | 'read' | 'wait' | 'shard' | 'problem' | 'halt', id, ... }
  */
 export async function readAll(gh, items, { had = new Map(), signal, on }) {
   const n = Math.min(lanes(), items.length), cap = limits(); let next = 0, seq = 0, halted = false, rate = gh.rate;
   const lane = async () => {
     let w = null; const waiting = new Map(), stop = () => { w?.terminate(); w = null; for (const t of waiting.values()) t.no(new DOMException('Stopped', 'AbortError')); waiting.clear(); }; signal.addEventListener('abort', stop, { once: true });
-    const start = () => { w = new Worker(readerAddress()); w.onmessage = ({ data: m }) => { const t = waiting.get(m.id); if (!t) return; if (m.bytes !== undefined || m.wait !== undefined) { on({ t: m.wait !== undefined ? 'wait' : 'bytes', id: t.item.id, bytes: m.bytes, of: m.of, wait: m.wait }); return; } waiting.delete(m.id); if (m.rate) rate = m.rate; if (m.noGraph) gh.noGraph = true; if (m.error) t.no(Object.assign(new Error(m.error), { status: m.status })); else t.ok(m); }; w.onerror = e => { e.preventDefault?.(); w?.terminate(); w = null; for (const t of waiting.values()) t.no(new Error('This repository is too large to read in the memory this browser allows.')); waiting.clear(); }; };
+    const start = () => { w = new Worker(readerAddress()); w.onmessage = ({ data: m }) => { const t = waiting.get(m.id); if (!t) return; if (m.read !== undefined || m.wait !== undefined) { on({ t: m.wait !== undefined ? 'wait' : 'read', id: t.item.id, read: m.read, of: m.of, wait: m.wait }); return; } waiting.delete(m.id); if (m.rate) rate = m.rate; if (m.noGraph) gh.noGraph = true; if (m.error) t.no(Object.assign(new Error(m.error), { status: m.status })); else t.ok(m); }; w.onerror = e => { e.preventDefault?.(); w?.terminate(); w = null; for (const t of waiting.values()) t.no(new Error('This repository is too large to read in the memory this browser allows.')); waiting.clear(); }; };
     const read = item => new Promise((ok, no) => { if (!w) start(); const id = ++seq; waiting.set(id, { ok, no, item }); w.postMessage({ id, key: gh.key, noGraph: gh.noGraph, head: { id: item.id, kind: item.kind, meta: item.meta }, empty: item.empty, maybeEmpty: item.maybeEmpty, limits: cap }); });
     while (next < items.length && !halted && !signal.aborted) {
       const item = items[next++]; on({ t: 'begin', id: item.id });
