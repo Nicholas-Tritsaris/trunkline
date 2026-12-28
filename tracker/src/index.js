@@ -1,7 +1,7 @@
 /**
  * Trunkline's own visit counter: a small Cloudflare Worker, apart from the one that runs the GitHub login.
  *
- *   GET  /log                  one visit, sent by the page of somebody who pressed Accept. The answer is always "ok"
+ *   GET  /log                  one visit, sent by the page of somebody who pressed Agree. The answer is always "ok"
  *   GET  /dashboard            the visits. Only the people in PEOPLE (wrangler.jsonc) get in, with their GitHub account
  *   GET  /dashboard/api        the same, as JSON
  *   POST /dashboard/in         to GitHub, and back at /dashboard/back

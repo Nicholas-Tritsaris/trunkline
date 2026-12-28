@@ -97,8 +97,8 @@ async function start() {
   site = Site(site$, { ...hooks, sample: () => { open(sample.shards, sample.name); did('sample'); }, hasMap: () => !!desk.shards.length, toMap: () => show('desk') });
   const note = location.hash.slice(1); if (note) try { history.replaceState(null, '', location.pathname); } catch { }
   setSession(null); show('site'); if (NOTES[note]) tell(...NOTES[note]);
-  // The page outside passes on what the sign-in window says. It may also ask for the privacy page, which its notice about visits points to.
-  window.addEventListener('message', e => { if (e.source !== window.parent) return; if (e.data?.signIn) hear(e.data.signIn); else if (e.data?.show === 'privacy' && !document.querySelector('.dlg[aria-label="Privacy"]')) hooks.privacy(); });
+  // The page outside passes on what the sign-in window says. It may also ask for the privacy page, which its question about visits points to, and hears when that page is closed, so that it can ask again.
+  window.addEventListener('message', e => { if (e.source !== window.parent) return; if (e.data?.signIn) hear(e.data.signIn); else if (e.data?.show === 'privacy' && !document.querySelector('.dlg[aria-label="Privacy"]')) hooks.privacy().done.then(() => window.parent.postMessage({ shut: 'privacy' }, '*')); });
   login = await service(); if (login) site.canLogin();
 }
 /** The small sign-in window has finished. Every open Trunkline page hears it, and only the one that started it answers. */

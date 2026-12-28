@@ -1,6 +1,6 @@
 # Trunkline's visit counter
 
-A small Cloudflare Worker, `blocksco-tracker`, with a database of its own. It counts visits to https://blocksco.moe.page/gitthingy.html by people who pressed **Accept** on the notice there, and shows them on a private dashboard.
+A small Cloudflare Worker, `blocksco-tracker`, with a database of its own. It counts visits to https://blocksco.moe.page/gitthingy.html by people who pressed **Agree** in the box there, and shows them on a private dashboard.
 
 It is apart from the GitHub login of Trunkline, which is the Worker `blocksco` and is set up in the top folder's `wrangler.jsonc`. Never add this one to that file.
 
@@ -18,7 +18,7 @@ All of this has been done once. It is here in case it ever has to be done again.
 2. `cd gitthingy/workers/tracker && npx wrangler d1 migrations apply DB --remote`
 3. Cloudflare dashboard: **Workers & Pages**, **Create**, **Connect to Git**, then `Nicholas-Tritsaris/blocksco`. Worker name `blocksco-tracker`, root directory `gitthingy/workers/tracker`, no build command, deploy command `npx wrangler deploy`, branch `main`, watch paths `gitthingy/workers/tracker/*` and `gitthingy/login/seal.js`.
 4. Open `/dashboard/setup` on the Worker's address, signed in to GitHub as the account in `OWNER`, and press the button. GitHub shows its form filled in. Press **Create GitHub App** there.
-5. Put the Worker's address into `gitthingy/source/tracker.json`, then `npm run build` in that folder. That puts the notice on the page. Leave the address empty and the notice, the counting and the words on the privacy page are all gone.
+5. Put the Worker's address into `gitthingy/source/tracker.json`, then `npm run build` in that folder. That puts the question on the page. Leave the address empty and the question, the counting and the words on the privacy page are all gone.
 
 ## Who can open the dashboard
 
@@ -28,7 +28,7 @@ The GitHub App has no permissions. It says who signed in, and GitHub's key is th
 
 ## What is written down
 
-The time, the internet address, the path of the page, the site the visitor came from, the browser, the screen size, the language and the time zone. Nothing after `?` or `#`, and nothing for a browser that sends Do Not Track or Global Privacy Control. Request logs are off, because they would hold the addresses of people who declined.
+The time, the internet address, the path of the page, the site the visitor came from, the browser, the screen size, the language and the time zone. Nothing after `?` or `#`, and nothing for a browser that sends Do Not Track or Global Privacy Control. Request logs are off, because they would hold the addresses of people who disagreed.
 
 The privacy page of Trunkline (`gitthingy/source/js/site.js`) promises all of this. Change the two together.
 

@@ -1,6 +1,27 @@
+<style>
+.ask{box-sizing:border-box;width:300px;max-width:calc(100vw - 12px);max-height:calc(100vh - 12px);max-height:calc(100dvh - 12px);margin:auto;padding:0;overflow:hidden;border:2px solid #d3d8e3;border-radius:12px;outline:0;color:#fff;background:radial-gradient(150% 62px at 50% 0,#6b7ca3,#46587f 97%,rgba(70,88,127,0) 100%) no-repeat,linear-gradient(#24365f,#14244c 62%,#1a2b57);box-shadow:0 0 0 1px rgba(10,18,42,.75),0 9px 26px rgba(0,0,0,.7);font:15px/19px "Helvetica Neue",Helvetica,Arial,sans-serif;text-align:center;text-shadow:0 -1px 0 rgba(0,0,0,.6);-webkit-user-select:none;user-select:none}
+.ask[open]{display:flex;flex-direction:column}
+.ask::backdrop{background:radial-gradient(farthest-corner at 50% 45%,rgba(0,0,0,.12),rgba(0,0,0,.55));-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.ask-text{flex:0 1 auto;min-height:0;overflow:auto;padding:16px 14px 4px}
+.ask h2{margin:0 0 8px;font-size:18px;line-height:22px}
+.ask p{margin:0;padding:0}
+.ask p button{margin:0;padding:0;border:0;color:#fff;background:none;font:inherit;font-weight:bold;text-decoration:underline;text-shadow:inherit;cursor:pointer}
+.ask-keys{flex:none;display:flex;gap:8px;margin:0;padding:12px 10px 10px}
+.ask-keys button{flex:1 1 0;min-width:0;height:44px;margin:0;padding:0 4px;border:1px solid #0d1836;border-radius:7px;color:#fff;background:linear-gradient(#7a89ac,#55678f 49%,#3b4f7c 51%,#4a5e8c);box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 1px 0 rgba(255,255,255,.18);font:inherit;font-size:17px;font-weight:bold;text-shadow:inherit;-webkit-appearance:none;appearance:none;cursor:pointer}
+.ask-keys button:hover{background:linear-gradient(#8493b6,#5f729b 49%,#435887 51%,#53689a)}
+.ask-keys button:active{background:linear-gradient(#3d5da0,#2b4a90 49%,#17367e 51%,#2650a6)}
+.ask button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.ask::backdrop{background:rgba(20,26,40,.72)}}
+@media (prefers-reduced-motion:no-preference){.ask[open]{animation:ask .34s ease-out}@keyframes ask{0%{transform:scale(.6);opacity:0}50%{transform:scale(1.06);opacity:1}75%{transform:scale(.97)}100%{transform:none}}}
+</style>
+<dialog class="ask" role="alertdialog" aria-labelledby="ask-name" aria-describedby="ask-words" tabindex="-1">
+<div class="ask-text"><h2 id="ask-name">&ldquo;Trunkline&rdquo; Would Like to Count Your Visit</h2>
+<p id="ask-words">If you agree, each visit logs your internet address, the page, the site you came from and basic device details. Disagree stops this count{{OTHERS}}<button type="button">Privacy</button>.</p></div>
+<div class="ask-keys"><button type="button">Disagree</button><button type="button">Agree</button></div>
+</dialog>
 <script>
-// Trunkline's own visit counter (workers/tracker), and the notice that asks first. Like the other counters it runs out here and never
-// in app.html. It sends nothing unless somebody pressed Accept, and does not even ask a browser that asks sites not to track it.
+// Trunkline's own visit counter (workers/tracker), and the box that asks first. Like the other counters it runs out here and never
+// in app.html. It sends nothing unless somebody pressed Agree, and does not even ask a browser that asks sites not to track it.
 (() => {
     if (navigator.globalPrivacyControl === true || navigator.doNotTrack === '1' || window.doNotTrack === '1') return;
     // The script above hides this page's cookies and most of its referrer from the other counters. These read and write the real ones.
@@ -16,18 +37,21 @@
         } catch { }
     }
 
-    function notice() {
-        const make = (tag, text, look) => { const el = document.createElement(tag); el.textContent = text; Object.assign(el.style, look); return el; }, push = { minWidth: '104px', padding: '7px 16px', border: '1px solid #2563eb', borderRadius: '3px', font: 'bold 13px Tahoma,Verdana,sans-serif', cursor: 'pointer' };
-        const bar = make('div', '', { position: 'fixed', left: '0', right: '0', bottom: '0', boxSizing: 'border-box', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: '8px 18px', padding: '10px 14px', borderTop: '1px solid #8e979f', background: 'linear-gradient(#fff,#e6eaed)', color: '#1c2227' }), words = make('p', 'With your OK, this page logs your internet address, the page opened, the site you came from and basic device details to count visits. Decline stops this count{{OTHERS}}', { flex: '1 1 300px', maxWidth: '700px', margin: '0', padding: '0' });
-        const more = make('button', 'Privacy', { padding: '0', border: '0', background: 'none', color: '#1f55a0', font: 'inherit', textDecoration: 'underline', cursor: 'pointer' }), no = make('button', 'Decline', { ...push, background: 'transparent', color: '#1c2227' }), yes = make('button', 'Accept', { ...push, background: '#2563eb', color: '#fff' }), both = make('div', '', { display: 'flex', gap: '10px' });
-        bar.setAttribute('role', 'region'); bar.setAttribute('aria-label', 'Visit counter'); words.append(more, '.'); both.append(no, yes); bar.append(words, both); document.body.append(bar);
-        // Trunkline keeps the rest of the window, so the notice covers nothing.
-        const fit = () => { frame.style.height = 'calc(100% - ' + bar.offsetHeight + 'px)'; }, done = answer => { keep(answer); removeEventListener('resize', fit); bar.remove(); frame.style.height = ''; }; fit(); addEventListener('resize', fit);
+    function ask() {
+        const box = document.querySelector('.ask'), [more, no, yes] = box.querySelectorAll('button'), open = () => { box.showModal(); box.focus(); };   // the box itself, so that a key pressed by chance answers nothing
+        // From here on the box is gone, and the keyboard goes back to Trunkline.
+        const done = answer => { keep(answer); box.close(); box.remove(); frame.focus(); };
         no.onclick = () => done('declined'); yes.onclick = () => { done('granted'); count(); };
-        // The privacy page is inside the sealed frame. This word opens it there, and the frame listens to no other from here.
-        let ready = false; const show = () => frame.contentWindow.postMessage({ show: 'privacy' }, '*'); frame.addEventListener('load', () => { ready = true; }, { once: true }); more.onclick = () => { show(); if (!ready) frame.addEventListener('load', show, { once: true }); };
+        // Escape, and the back button of a phone, are a no. They can never be a yes.
+        box.oncancel = e => { e.preventDefault(); done('declined'); };
+        box.onkeydown = e => { if (e.key !== 'Tab') return; const at = document.activeElement; if (e.shiftKey ? at === more || at === box : at === yes) { e.preventDefault(); (e.shiftKey ? yes : more).focus(); } };
+        // The privacy page is inside the sealed frame. This word opens it there and takes the box and the blur away, so it can be read. The box comes back when that page is closed.
+        let ready = false; const show = () => frame.contentWindow.postMessage({ show: 'privacy' }, '*'); frame.addEventListener('load', () => { ready = true; }, { once: true });
+        more.onclick = () => { box.close(); frame.focus(); show(); if (!ready) frame.addEventListener('load', show, { once: true }); };
+        addEventListener('message', e => { if (e.source === frame.contentWindow && e.data && e.data.shut === 'privacy' && box.isConnected && !box.open) { open(); more.focus(); } });
+        open();
     }
 
-    try { const said = /(?:^|;\s*)trunkline_consent=([^;]*)/.exec(get('cookie')); if (!said) notice(); else if (said[1] === 'granted') count(); } catch { }
+    try { const said = /(?:^|;\s*)trunkline_consent=([^;]*)/.exec(get('cookie')); if (!said) ask(); else if (said[1] === 'granted') count(); } catch { }
 })();
 </script>
