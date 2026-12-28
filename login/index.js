@@ -148,7 +148,7 @@ export default {
       if (is('GET', '/status')) return await status(env); if (is('POST', '/token')) return await token(req, url, env); if (is('POST', '/out')) return await out(req, env);
       if (is('GET', '/in')) return await start(req, url, env); if (is('POST', '/go')) return await go(req, url, env); if (is('GET', '/back') || is('GET', '/chosen')) return await back(req, url, env);
       if (is('GET', '/')) return await front(url, env); if (is('GET', '/setup')) return goTo('/'); if (is('GET', '/created')) return await created(req, url, env);
-      return say(env, 'Nothing here', 'Trunkline is at blocksco.moe.page/gitthingy.html.', 404);
+      return say(env, 'Nothing here', `Trunkline is at ${env.SITE.replace('https://', '')}.html.`, 404);
     } catch (e) {
       console.error('Trunkline login:', e?.name);   // never the request, which can hold a ticket
       return ['/status', '/token', '/out'].includes(url.pathname) ? json({ error: 'The login service had a problem. Try again in a moment.' }, 500) : say(env, 'Something went wrong', 'Close this window and try again in a moment.', 500);

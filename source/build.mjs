@@ -9,7 +9,8 @@ const HERE = dirname(fileURLToPath(import.meta.url)), SITE = join(HERE, '../..')
 const counters = () => { const { clarity, posthog, google } = JSON.parse(read('visits.json')); if (!clarity && !posthog && !google) return null; if (!/^[a-z0-9]+$/.test(clarity) || !/^phc_[A-Za-z0-9]+$/.test(posthog) || !/^GTM-[A-Z0-9]+$/.test(google)) throw new Error('visits.json needs the project ID from Clarity, the key from PostHog that starts with phc_ and the container ID from Google that starts with GTM-, or none of them.'); return { clarity, posthog, google }; };
 /** Where the GitHub login runs (login.json). Empty means the page has no such button. */
 const service = () => { const { address } = JSON.parse(read('login.json')); if (address && !/^https:\/\/[a-z0-9.-]+$/.test(address)) throw new Error('login.json needs an address like https://name.workers.dev, with nothing after it.'); return address; };
-export const ADDRESS = 'https://blocksco.moe.page/', label = v => `Version ${v.name}, build ${v.build}`;
+/** Where the page is. It is written once, as SITE in wrangler.jsonc, because the login service needs it too. */
+export const ADDRESS = read('../../wrangler.jsonc').match(/"SITE": "(https:\/\/[a-z0-9.-]+\/)gitthingy"/)[1], label = v => `Version ${v.name}, build ${v.build}`;
 
 /** What the page may do. `connect-src` is the one that matters most: it is the only list of places a token could ever go. */
 const rules = (at, api, raw, login) => `default-src 'none'; script-src ${at}gitthingy/app.js; worker-src blob:; connect-src ${api} ${raw}${login ? ' ' + login : ''}; style-src ${at}gitthingy/app.css 'unsafe-inline'; img-src ${at}gitthingy/img/ https://avatars.githubusercontent.com data: blob:; base-uri 'none'; form-action 'none'`;

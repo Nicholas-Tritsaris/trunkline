@@ -13,6 +13,10 @@ The button needs one small service, `../login`, which runs on Cloudflare. Everyt
 3. `npm run build`. This puts the page together and gives it a new build number.
 4. Commit each change on its own, with a message that says what changed. GitHub Pages puts the main branch online within a few minutes.
 
+### The address
+
+The page's address is written once, as `SITE` in `wrangler.jsonc` in the top folder. The build and the login service both read it there. To move the page, change it, build, and push. Then change the homepage in the GitHub App's settings, and the site's address in Clarity, PostHog and Google Analytics. The app's callback addresses are the login service's own and stay.
+
 ### The version number
 
 The corner of the page shows **Version 1.0 beta, build** and a random number. Both come from `version.json`, the only place they are kept.
