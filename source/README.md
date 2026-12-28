@@ -2,11 +2,13 @@
 
 One map of a whole GitHub account. Every repository and gist is an island, folders are districts, files are tiles, and the roads between them are the links Trunkline finds in the code: imports, page and asset loads, shared packages, repositories that depend on each other, sites that link to each other, and files copied from one place to another.
 
-It is one page, https://blocksco.moe.page/gitthingy.html, with no server behind it. Visitors paste a read-only GitHub token to map their own account, private repositories included, or type any account name to map its public work.
+It is one page, https://blocksco.moe.page/gitthingy.html. Visitors press **Sign in with GitHub** to map their own account and choose on GitHub which private repositories it may read. They can also paste a read-only token, or type any account name to map its public work. Code goes from GitHub straight to the visitor's browser.
+
+The button needs one small service, `../login`, which runs on Cloudflare. Everything else works without it.
 
 ## Changing it
 
-1. Change the files in this folder. Never edit `../app.js`, `../app.css`, `../app.html` or `../../gitthingy.html` by hand, because the next build writes over them.
+1. Change the files in this folder. Never edit `../app.js`, `../app.css`, `../app.html`, `../signed-in.html` or `../../gitthingy.html` by hand, because the next build writes over them.
 2. `npm install` once, then `npm test`.
 3. `npm run build`. This puts the page together and gives it a new build number.
 4. Commit each change on its own, with a message that says what changed. GitHub Pages puts the main branch online within a few minutes.
@@ -18,18 +20,35 @@ The corner of the page shows **Version 1.0 beta, build** and a random number. Bo
 - **The number** looks after itself. `npm run build` picks a new random one whenever anything on the page has changed since the last build, and never one from the `used` list, so no two versions share a number. If nothing changed, the number stays.
 - **The name** is `name` in `version.json`. Change "1.0 beta" there, then build.
 
+## The GitHub login
+
+GitHub finishes a sign-in only for somebody who holds the app's secret, and a page cannot keep one. So `../login/index.js`, a Cloudflare Worker, holds the secret and does that one step.
+
+1. The button opens a small window at the service, which asks for a press on **Continue to GitHub**.
+2. The visitor approves on GitHub. GitHub sends them back to the service with a code.
+3. The service seals the code in a ticket and sends the window to `signed-in.html` here, and nowhere else. That page passes the ticket to the open Trunkline page and closes.
+4. The Trunkline page swaps the ticket for a read-only key that ends after 8 hours. The ticket only works together with a word that never left that page.
+
+**Settings.** `wrangler.jsonc` in the top folder tells Cloudflare what to run: a Worker called `blocksco`, on Nicholas-Tritsaris's Cloudflare account, rebuilt on every push to main. It has nothing to do with the Block's Co site, which stays on GitHub Pages. `login.json` holds the service's address for the page. Leave the address empty and the button is gone.
+
+**The GitHub App.** The service's own front page makes it, in one press, and keeps its secret in a private store on Cloudflare. Only the GitHub account in `OWNER_ID` can do that. If the app is ever deleted, open the front page and choose "set it up again".
+
+**What the service keeps.** The app's details and nothing about visitors. One cookie, ten minutes at most, ties the person who comes back from GitHub to the one who left. Request logs are off.
+
+If the service is down or not switched on, the page shows no button and works with tokens.
+
 ## How tokens are kept safe
 
 - The other pages at blocksco.moe.page share an address with this one, and one of them loads a script from another company. So `gitthingy.html` only holds a frame with `sandbox` and **without** `allow-same-origin`. Trunkline then runs in an origin of its own, and no other page can read its memory, its contents or its storage. Never add `allow-same-origin`. Opened outside that frame, `app.html` refuses to start.
-- The token is held in one variable. It is never written to storage, to an address or to the page, and it goes when the page is closed, reloaded or signed out of.
-- The rules at the top of `app.html` let the page talk to `api.github.com` and `raw.githubusercontent.com` and to nothing else. Only the first ever gets the token.
+- The token, or the key from the GitHub button, is held in one variable. It is never written to storage, to an address or to the page, and it goes when the page is closed, reloaded or signed out of.
+- The rules at the top of `app.html` let the page talk to `api.github.com`, `raw.githubusercontent.com` and the login service, and to nothing else. A pasted token goes to the first and nowhere else. The key from the GitHub button goes there too, and back to the login service once, to be cancelled when somebody signs out.
 - The link on the start page opens GitHub's form for a fine-grained token with one permission filled in, Contents, read only, for 30 days.
 
 ## How it reads GitHub
 
 | | |
 |---|---|
-| List of repositories | The account's public list, plus what GitHub lists for the token |
+| List of repositories | The account's public list, plus what the visitor chose for the app on GitHub, or what GitHub lists for the token |
 | Files of a repository | One request to `git/trees`. A list too long for one answer is asked for folder by folder |
 | Text, with a token | GraphQL, up to 100 files a request. If a page cannot reach it, one file at a time from `git/blobs` |
 | Text, without a token | `raw.githubusercontent.com`, one file at a time, at most 4,000 files a repository |
@@ -40,7 +59,7 @@ GitHub allows 5,000 requests an hour with a token, counted separately for lists 
 
 A computer reads up to 120 MB of text and 100,000 files in one repository, a phone 40 MB and 30,000 files. Files over 1 MB, lock files, minified files and third-party folders are drawn but not read. Links are found by reading the text, not by running it, and only the default branch is mapped.
 
-One token covers one owner. For an organisation's private repositories, make a token with the organisation as its Resource owner. GitHub does not say whether it lists secret gists for fine-grained tokens. If one is missing, paste its address under **Add something else**.
+One token covers one owner. For an organisation's private repositories, make a token with the organisation as its Resource owner. GitHub does not say whether it lists secret gists for the GitHub button or for fine-grained tokens. If one is missing, paste its address under **Add something else**.
 
 ## Using the map
 
@@ -60,9 +79,9 @@ It reads JavaScript, TypeScript, Vue, Svelte, Astro, HTML, CSS and Sass, Python,
 
 - `shell.html` and `app.html` are the outer page and the sealed one. `build.mjs` puts everything together.
 - `core/` finds the links: `scan.js` reads one file, `analyse.js` resolves links inside one repository, `unify.js` joins all repositories into one graph, `layout.js` places it.
-- `js/github.js` is everything said to GitHub. `js/reader.js` runs in the background and reads one repository at a time. `js/map/` draws the map on a canvas, and the rest of `js/` holds the panels, menus and dialogs. `css/trunkline.css` holds the whole look.
+- `js/github.js` is everything said to GitHub. `js/login.js` is the page's side of the GitHub button, `signed-in.html` is where its small window ends, and `../login/` is the service on Cloudflare. `js/reader.js` runs in the background and reads one repository at a time. `js/map/` draws the map on a canvas, and the rest of `js/` holds the panels, menus and dialogs. `css/trunkline.css` holds the whole look.
 - `../img/` has the pictures. `data/sample.json` is the map on the start page, made by `tools/make-sample.mjs`.
-- `test/github.js` stands in for GitHub, so the tests need no account.
+- `test/github.js` stands in for GitHub, and `test/service.js` runs the login service in Cloudflare's own runtime, so the tests need no account at either.
 
 ## Credits
 
