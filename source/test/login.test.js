@@ -1,0 +1,57 @@
+/** The login service, in Cloudflare's own runtime, with several people and a few who should get nowhere. */
+import test, { before, after } from 'node:test'; import assert from 'node:assert/strict'; import { createHash, randomBytes } from 'node:crypto';
+import { fakeGitHub } from './github.js'; import { SERVICE, startService } from './service.js';
+const OWNER = { id: 236722840, login: 'Nicholas-Tritsaris' }, ANN = { id: 11, login: 'ann', name: 'Ann' }, BOB = { id: 22, login: 'bob' }, HOME = 'https://blocksco.moe.page/gitthingy/signed-in.html'; let gh, site;
+before(async () => { gh = await fakeGitHub({ people: [OWNER, ANN, BOB], repos: [{ id: 'ann/diary', private: true, files: { 'plan.txt': 'hush' } }], installs: { ann: ['ann/diary'] } }); site = await startService(gh); });
+after(async () => { await site?.stop(); gh?.close(); });
+
+/** One browser: keeps cookies, and says where a press came from as browsers do. */
+function browser() {
+  const jar = new Map(), b = { jar, set: [] };
+  b.go = async (path, { method = 'GET', headers = {}, body } = {}) => { const r = await site.go(path, { method, body, headers: { ...(jar.size ? { cookie: [...jar].map(([k, v]) => `${k}=${v}`).join('; ') } : {}), ...(method === 'POST' ? { origin: SERVICE, 'sec-fetch-site': 'same-origin' } : {}), ...headers } }); b.set = r.headers.getSetCookie(); for (const c of b.set) { const [, k, v] = c.match(/^([^=]+)=([^;]*)/); if (/Max-Age=0/.test(c)) jar.delete(k); else jar.set(k, v); } const text = await r.text(); return { status: r.status, headers: r.headers, to: r.headers.get('location'), text, json: () => JSON.parse(text) }; };
+  b.press = (c, n, more = {}) => b.go('/go', { method: 'POST', body: new URLSearchParams({ c, n }).toString(), ...more });
+  return b;
+}
+const pair = () => { const verifier = randomBytes(48).toString('base64url'); return { verifier, c: createHash('sha256').update(verifier).digest('base64url'), n: randomBytes(16).toString('base64url') }; };
+/** GitHub's side: somebody approves, and GitHub gives the address to go back to. */
+const approve = async (address, as) => (await fetch(address.replace('https://github.com', gh.url) + '&as=' + as, { redirect: 'manual' })).headers.get('location');
+const landed = to => { assert.ok(to.startsWith(HOME + '#'), to); return Object.fromEntries(new URLSearchParams(to.split('#')[1])); };
+const swap = (b, ticket, verifier) => b.go('/token', { method: 'POST', headers: { origin: 'null', 'sec-fetch-site': 'cross-site' }, body: JSON.stringify({ ticket, verifier }) });
+async function signIn(as, b = browser(), p = pair()) { const got = landed((await b.go(await approve((await b.press(p.c, p.n)).to, as))).to); assert.equal(got.n, p.n); return { ...p, ticket: got.t, b }; }
+
+const make = async (b, as) => { const t = (await b.go('/')).text, un = s => s.replace(/&#(\d+);/g, (_, n) => String.fromCharCode(n)), action = t.match(/action="([^"]+)"/)[1], manifest = un(t.match(/name="manifest" value="([^"]+)"/)[1]); assert.ok(action.startsWith('https://github.com/settings/apps/new?state=')); const html = await (await fetch(action.replace('https://github.com', gh.url), { method: 'POST', body: new URLSearchParams({ manifest }) })).text(), link = html.match(new RegExp(`href="(/make/[^"]*as=${as}[^"]*)"`))[1].replace(/&amp;/g, '&'); return { m: JSON.parse(manifest), back: (await fetch(gh.url + link, { redirect: 'manual' })).headers.get('location') }; };
+
+test('before the app is made: the page is told it is off, and nobody can start', async () => { const b = browser(), s = await b.go('/status', { headers: { origin: 'null' } }); assert.deepEqual(s.json(), { ready: false }); assert.equal(s.headers.get('access-control-allow-origin'), '*'); const p = pair(); assert.equal((await b.go(`/in?c=${p.c}&n=${p.n}`)).status, 503); assert.equal((await b.press(p.c, p.n)).status, 403); assert.equal((await b.go('/back?code=abcdefgh12&state=x')).status, 400); assert.equal((await swap(b, 'x', p.verifier)).status, 400); });
+
+test('making the app: only the owner\'s account counts, and the secret never leaves', async () => {
+  const other = browser(), bad = await make(other, 'bob'), r = await other.go(bad.back); assert.equal(r.status, 400); assert.match(r.text, /on the account <b>bob<\/b>/); assert.match(r.text, /Trunkline Atlas/, 'another name, since the first is now taken'); assert.equal((await other.go('/status')).json().ready, false); gh.apps.length = 0;
+  const b = browser(), { m, back } = await make(b, OWNER.login); assert.deepEqual(m.default_permissions, { contents: 'read', metadata: 'read' }); assert.equal(m.public, true); assert.equal(m.hook_attributes.active, false); assert.equal(m.name, 'Trunkline Map'); assert.deepEqual(m.callback_urls, [SERVICE + '/back']);
+  assert.equal((await browser().go(back)).status, 400, 'the way back, opened in another browser'); const done = await b.go(back); assert.equal(done.to, '/'); const f = await b.go('/'); assert.match(f.text, /switched on/); assert.equal((await b.go('/setup')).to, '/'); assert.ok(!f.text.includes(gh.apps.at(-1).client_secret) && !f.text.includes(gh.apps.at(-1).client_id));
+  assert.deepEqual((await browser().go('/status')).json(), { ready: true, choose: 'https://github.com/apps/trunkline-map/installations/new' });
+});
+
+test('signing in: a press, GitHub, a ticket, and a key that only the page that started can fetch', async () => {
+  const b = browser(), p = pair(), page = await b.go(`/in?c=${p.c}&n=${p.n}`); assert.match(page.text, /Continue to GitHub/); assert.match(page.headers.get('content-security-policy'), /default-src 'none'.*frame-ancestors 'none'/); assert.equal(b.jar.size, 0);
+  const to = new URL((await b.press(p.c, p.n)).to); assert.equal(to.origin + to.pathname, 'https://github.com/login/oauth/authorize'); assert.equal(to.searchParams.get('code_challenge'), p.c); assert.equal(to.searchParams.get('scope'), 'offline_access'); assert.match(b.set[0], /^__Host-trunkline-go=.+; Path=\/; Max-Age=600; HttpOnly; Secure; SameSite=Lax$/);
+  const where = await approve(to.href, 'ann'), r = await b.go(where), got = landed(r.to); assert.ok(!r.to.includes(new URL(where).searchParams.get('code')), 'GitHub\'s own code stays inside the ticket'); assert.equal(b.jar.size, 0); assert.ok(!r.to.includes('ghu_'));
+  assert.equal((await swap(browser(), got.t, pair().verifier)).status, 400, 'a ticket is no use without the word it was made for'); const k = await swap(browser(), got.t, p.verifier); assert.equal(k.status, 200); assert.deepEqual(Object.keys(k.json()), ['token', 'seconds'], 'the refresh token is not passed on'); assert.equal(k.json().seconds, 28800); assert.equal(gh.tokens[k.json().token].who, 'ann');
+  assert.equal((await swap(browser(), got.t, p.verifier)).status, 502, 'the same ticket twice'); assert.equal((await b.go(where)).status, 400, 'the same way back twice');
+});
+
+test('nobody can be signed in, or have a ticket made, without a press in their own browser', async () => {
+  const p = pair(); for (const headers of [{ origin: 'https://evil.example', 'sec-fetch-site': 'cross-site' }, { origin: 'null' }, { origin: 'https://blocksco.moe.page', 'sec-fetch-site': 'cross-site' }, { origin: SERVICE, 'sec-fetch-site': 'same-site' }]) assert.equal((await browser().press(p.c, p.n, { headers })).status, 403, JSON.stringify(headers)); assert.equal((await browser().go(`/go?c=${p.c}&n=${p.n}`)).status, 404);
+  const thief = browser(), theirs = await approve((await thief.press(p.c, p.n)).to, 'ann'); assert.equal((await browser().go(theirs)).status, 400, 'a way back that was started in another browser'); const v = browser(), q = pair(); await v.press(q.c, q.n); assert.equal((await v.go(theirs)).status, 400, 'even while this one is signing in');
+  const s = await signIn('bob'); for (const bad of ['', 'x', s.ticket.slice(0, -3) + 'AAA', s.ticket.slice(5), '../..']) assert.equal((await swap(s.b, bad, s.verifier)).status, 400); await s.b.press(q.c, q.n); assert.equal((await swap(s.b, s.b.jar.get('__Host-trunkline-go'), q.verifier)).status, 400, 'a note made for another job');
+});
+
+test('odd addresses go nowhere else, and pressing Cancel on GitHub is passed on', async () => {
+  for (const q of ['', '?c=x&n=y', `?c=${pair().c}`, `?c=${pair().c}&n="><script>alert(1)</script>`]) assert.equal((await browser().go('/in' + q)).to, 'https://blocksco.moe.page/gitthingy.html'); const b = browser(), p = pair(); assert.deepEqual(landed((await b.go(await approve((await b.press(p.c, p.n)).to, 'cancel'))).to), { n: p.n, e: 'cancelled' });
+  assert.deepEqual(landed((await browser().go('/chosen?installation_id=9&setup_action=install')).to), { chosen: 'yes' }); assert.deepEqual(landed((await browser().go('/chosen?setup_action=request&next=https://evil.example')).to), { chosen: 'asked' }); assert.equal((await browser().go('/nope')).status, 404); assert.equal((await browser().go('http://blocksco.somebody.workers.dev/in')).to, SERVICE + '/');
+});
+
+test('two people at once each get their own key, and signing out ends one of them', async () => {
+  const [a, b] = await Promise.all([signIn('ann'), signIn('bob')]), [ka, kb] = await Promise.all([swap(a.b, a.ticket, a.verifier), swap(b.b, b.ticket, b.verifier)]); assert.equal(gh.tokens[ka.json().token].who, 'ann'); assert.equal(gh.tokens[kb.json().token].who, 'bob');
+  const out = t => browser().go('/out', { method: 'POST', headers: { origin: 'null' }, body: t }); assert.equal((await out('nonsense')).status, 400); assert.equal((await out(ka.json().token)).json().ended, true); assert.ok(!gh.tokens[ka.json().token] && gh.tokens[kb.json().token]); gh.cancelWorks = false; assert.equal((await out(kb.json().token)).json().ended, false); gh.cancelWorks = true;
+});
+
+test('the service writes nothing about visitors to its log', () => assert.ok(!/ghu_|ann|bob|code=/.test(site.said()), site.said().slice(0, 500)));

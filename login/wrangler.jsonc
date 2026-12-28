@@ -1,0 +1,16 @@
+{
+  // For Cloudflare. It runs one thing only: the "Sign in with GitHub" service of Trunkline (gitthingy/login).
+  // The Block's Co site is not part of it and stays on GitHub Pages.
+  "name": "blocksco",
+  "main": "gitthingy/login/index.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  // Request logs would show who signs in and when, so none are kept.
+  "observability": { "enabled": false },
+  // Only a GitHub App made by this account can switch the login on. OWNER_ID is the account's number, which never changes hands.
+  // SITE is the one place a finished sign-in is ever sent to.
+  "vars": { "OWNER": "Nicholas-Tritsaris", "OWNER_ID": "236722840", "SITE": "https://blocksco.moe.page/gitthingy" },
+  "durable_objects": { "bindings": [{ "name": "VAULT", "class_name": "Vault" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Vault"] }]
+}
