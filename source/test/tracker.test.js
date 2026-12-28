@@ -1,7 +1,7 @@
 /** Trunkline's own visit counter, in Cloudflare's own runtime: what it writes down, who may read it, and what strangers get. */
 import test, { before, after } from 'node:test'; import assert from 'node:assert/strict';
 import { fakeGitHub } from './github.js'; import { COUNTER, settings, startCounter } from './tracker.js';
-const OWNER = { id: 236722840, login: 'Nicholas-Tritsaris' }, FRIEND = { id: 33, login: 'friend' }, BOB = { id: 22, login: 'bob' }, SITE = 'https://blocksco.moe.page'; let gh, counter;
+const OWNER = { id: 236722840, login: 'Nicholas-Tritsaris' }, FRIEND = { id: 33, login: 'friend' }, BOB = { id: 22, login: 'bob' }, SITE = 'https://blocksco.moe.page', HOME = `href="${SITE}/gitthingy.html"`; let gh, counter;
 before(async () => { gh = await fakeGitHub({ people: [OWNER, FRIEND, BOB] }); counter = await startCounter(gh, { PEOPLE: { [OWNER.id]: OWNER.login, [FRIEND.id]: 'friend' } }); });
 after(async () => { await counter?.stop(); gh?.close(); });
 
@@ -32,7 +32,7 @@ test('other methods, and a database in trouble', async () => {
   await counter.db.prepare('ALTER TABLE visits RENAME TO away').run(); const r = await visit({ page: '/' }); assert.equal(r.status, 200); assert.equal(await r.text(), 'ok'); await new Promise(k => setTimeout(k, 150)); await counter.db.prepare('ALTER TABLE away RENAME TO visits').run(); assert.equal((await counter.rows()).length, 3);
 });
 
-const secret = async r => { assert.ok(!/203\.0\.113|198\.51\.100|gitthingy\.html|Recent visits|Test browser/.test(r.text), 'no visit is shown'); };
+const secret = async r => { assert.ok(!/203\.0\.113|198\.51\.100|gitthingy\.html|Recent visits|Test browser/.test(r.text.replaceAll(HOME, '')), 'no visit is shown'); };
 test('before the app is made the dashboard is shut', async () => { const b = browser(); let r = await b.go('/dashboard'); assert.equal(r.status, 403); await secret(r); r = await b.go('/dashboard/api'); assert.equal(r.status, 403); assert.equal(r.text, '{"error":"Sign in first."}'); assert.equal((await b.go('/dashboard/in', { method: 'POST' })).status, 503); assert.equal((await b.go('/dashboard/back?code=abcdefgh12&state=x')).status, 403); });
 test('making the app: no permissions, only the owner\'s account counts, and the secret never leaves', async () => {
   const other = browser(), r = await other.go((await make(other, 'bob')).back); assert.equal(r.status, 400); assert.match(r.text, /on the account <b>bob<\/b>/); assert.equal((await other.go('/dashboard/in', { method: 'POST' })).status, 503); gh.apps.length = 0;
@@ -50,7 +50,7 @@ test('somebody who is not on the list is turned away by number, whatever the nam
 });
 test('the owner gets in, sees the visits, and GitHub\'s key is thrown away', async () => {
   const b = await signIn(OWNER.login); assert.equal(b.last.to, '/dashboard'); const set = b.set.find(c => c.startsWith('__Host-visits=')); for (const x of ['HttpOnly', 'Secure', 'SameSite=Lax', 'Path=/', 'Max-Age=28800']) assert.ok(set.includes(x), x);
-  const p = await b.go('/dashboard'); assert.equal(p.status, 200); assert.match(p.text, /Trunkline — Visits/); assert.ok(!/ style=| on[a-z]+=|https?:\/\//.test(p.text), 'nothing inline, nothing from elsewhere'); const csp = p.headers.get('content-security-policy'); assert.ok(!csp.includes('unsafe')); assert.match(csp, /^default-src 'none'; style-src 'sha256-[^;]+'; script-src 'sha256-[^;]+'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'/); assert.equal(p.headers.get('cache-control'), 'no-store');
+  const p = await b.go('/dashboard'); assert.equal(p.status, 200); assert.match(p.text, /Trunkline — Visits/); assert.ok(!/ style=| on[a-z]+=|https?:\/\//.test(p.text.replaceAll(HOME, '')), 'nothing inline, nothing from elsewhere but the way back to Trunkline'); assert.ok(p.text.includes('Tahoma') && p.text.includes('class="lcd'), 'it wears Trunkline\'s own look'); const csp = p.headers.get('content-security-policy'); assert.ok(!csp.includes('unsafe')); assert.match(csp, /^default-src 'none'; style-src 'sha256-[^;]+'; img-src data:; script-src 'sha256-[^;]+'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'/); assert.equal(p.headers.get('cache-control'), 'no-store');
   const r = await b.go('/dashboard/api'), v = JSON.parse(r.text); assert.equal(r.status, 200); assert.equal(r.headers.get('access-control-allow-origin'), null, 'no other site may read it'); assert.equal(v.total, 3); assert.equal(v.last_24h, 3); assert.equal(v.unique_ips, 2); assert.equal(v.by_page.length, 3); assert.deepEqual(Object.keys(v.recent[0]), ['ts', 'page', 'ip', 'referer', 'ua', 'screen', 'tz', 'lang']); assert.equal(v.recent[2].page, '/gitthingy.html', 'newest first');
   for (let i = 0; i < 50 && Object.keys(gh.tokens).length; i++) await new Promise(k => setTimeout(k, 20)); assert.deepEqual(Object.keys(gh.tokens), []);
 });

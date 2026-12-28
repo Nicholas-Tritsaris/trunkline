@@ -70,8 +70,8 @@ async function who(req, env) {
 }
 
 /* ---------- signing in ---------- */
-const say = (title, text, status = 403, set) => page(title, `<h1>${esc(title)}</h1><p>${text}</p><p><a href="/dashboard">Back to the dashboard</a></p>`, { status, set });
-const door = () => page('Trunkline visits', '<h1>Trunkline visits</h1><p>This page is private. Sign in with the GitHub account that was given access.</p><form method="post" action="/dashboard/in"><button>Sign in with GitHub</button></form><p class="small">Trunkline learns your account name from GitHub and nothing else.</p>', { status: 403, forms: `'self' ${WEB}` });
+const say = (title, text, status = 403, set, icon = 'error') => page(title, { icon, text: `<p>${text}</p>`, foot: '<a class="btn" href="/dashboard">Back to the dashboard</a>' }, { status, set });
+const door = () => page('Trunkline visits', { icon: 'lock', text: '<p>This page is private. Sign in with the GitHub account that was given access.</p><p class="small">Trunkline learns your account name from GitHub and nothing else.</p>', foot: '<form method="post" action="/dashboard/in"><button class="btn main">Sign in with GitHub</button></form>' }, { status: 403, forms: `'self' ${WEB}` });
 
 async function start(req, url, env) {
   if (!ours(req, url)) return say('That did not work', 'Open the dashboard and press the button there.');
@@ -87,7 +87,7 @@ async function back(req, url, env, ctx) {
   const token = await trade(app, q.get('code'), verifier, `${url.origin}/dashboard/back`), id = token && await accountOf(token);
   if (token) ctx.waitUntil(cancel(app, token));   // GitHub's key has done its one job, so it is thrown away
   if (!id) return say('Not signed in', 'GitHub did not finish the sign-in. Go back and press the button again.', 502, done);
-  if (!nameOf(env, id)) return say('No access', 'This page is private, and that GitHub account is not on its list.', 403, done);
+  if (!nameOf(env, id)) return say('No access', 'This page is private, and that GitHub account is not on its list.', 403, done, 'lock');
   const key = random(); await vault(env).open(await sha256(key), id);
   return goTo('/dashboard', done, cookie(IN, key, HOURS * 3600));
 }
@@ -112,12 +112,12 @@ async function cancel(app, token) {
 /** The form GitHub shows, filled in. No permissions at all: the app can learn who signed in and nothing more. It has to be public, or GitHub lets only its owner use it. */
 const manifest = (me, name) => ({ name, url: `${SITE}/gitthingy.html`, description: 'Opens the visit counter of Trunkline for the people who run it. It learns your account name and nothing else.', public: true, redirect_url: `${me}/dashboard/created`, callback_urls: [`${me}/dashboard/back`], hook_attributes: { url: `${me}/none`, active: false }, default_events: [], default_permissions: {} });
 async function setup(url, env, { note = '', name = NAME, status = 200 } = {}) {
-  const app = await vault(env).app(), state = random(), owner = esc(env.OWNER), form = text => `<form method="post" action="${WEB}/settings/apps/new?state=${state}"><input type="hidden" name="manifest" value="${esc(JSON.stringify(manifest(url.origin, name)))}"><button>${text}</button></form>`, more = { status, forms: WEB, set: cookie(SETUP, state, 3600) };
-  if (app) return page('Dashboard login', `<h1>The dashboard login is switched on</h1>${note}<p class="good">You are done here.</p><p><a href="/dashboard">Open the dashboard</a></p><details class="small"><summary>For the owner: set it up again</summary><p>Only needed if the app was deleted on GitHub. It works for ${owner} alone, and it signs everybody out.</p>${form('Make a new app on GitHub')}</details>`, more);
-  return page('Dashboard login', `<h1>Switch on the dashboard login</h1>${note}<p>This page works for the GitHub account <b>${owner}</b> only.</p><ol><li>Open <a href="${WEB}/settings/profile" target="_blank" rel="noopener noreferrer">your GitHub settings</a>. The name at the top has to be <b>${owner}</b>. If GitHub shows another account or asks you to sign in, do that first.</li><li>Come back here and press the button below. GitHub opens with the name filled in.</li><li>Press <b>Create GitHub App</b> on GitHub. You come back here by yourself.</li></ol>${form('Create the app on GitHub')}<p class="small">GitHub may ask for your password first, on its own page. The app has no permissions. It only tells this page who signed in.</p>`, more);
+  const app = await vault(env).app(), state = random(), owner = esc(env.OWNER), form = (text, main = '') => `<form method="post" action="${WEB}/settings/apps/new?state=${state}"><input type="hidden" name="manifest" value="${esc(JSON.stringify(manifest(url.origin, name)))}"><button class="btn${main}">${text}</button></form>`, more = { status, forms: WEB, set: cookie(SETUP, state, 3600) };
+  if (app) return page('Dashboard login', { name: 'The dashboard login is switched on', icon: 'tick', text: `${note}<p class="good">You are done here.</p><details class="small"><summary>For the owner: set it up again</summary><p>Only needed if the app was deleted on GitHub. It works for ${owner} alone, and it signs everybody out.</p>${form('Make a new app on GitHub')}</details>`, foot: '<a class="btn main" href="/dashboard">Open the dashboard</a>' }, more);
+  return page('Dashboard login', { name: 'Switch on the dashboard login', icon: 'key', text: `${note}<p>This page works for the GitHub account <b>${owner}</b> only.</p><ol><li>Open <a href="${WEB}/settings/profile" target="_blank" rel="noopener noreferrer">your GitHub settings</a>. The name at the top has to be <b>${owner}</b>. If GitHub shows another account or asks you to sign in, do that first.</li><li>Come back here and press the button below. GitHub opens with the name filled in.</li><li>Press <b>Create GitHub App</b> on GitHub. You come back here by yourself.</li></ol><p class="small">GitHub may ask for your password first, on its own page. The app has no permissions. It only tells this page who signed in.</p>`, foot: form('Create the app on GitHub', ' main') }, more);
 }
 async function created(req, url, env) {
-  const bad = (text, name) => setup(url, env, { note: `<p class="bad">${text}</p>`, name, status: 400 }), code = url.searchParams.get('code') || '';
+  const bad = (text, name) => setup(url, env, { note: `<p class="warn">${text}</p>`, name, status: 400 }), code = url.searchParams.get('code') || '';
   if (!(await same(cookieOf(req, SETUP), url.searchParams.get('state')))) return bad('That took too long, or it was started in another window. Press the button again.');
   const res = /^[\w-]{8,200}$/.test(code) ? await ask(`${API}/app-manifests/${code}/conversions`, { method: 'POST', headers: { accept: 'application/vnd.github+json' } }) : null, j = await res?.json().catch(() => null);
   if (!res?.ok || !j?.client_id || !j.client_secret) return bad('GitHub did not finish. Wait a minute and press the button again.');

@@ -42,4 +42,4 @@ The account's free plan allows 100,000 requests a day for all its Workers togeth
 
 ## Changing it
 
-`gitthingy/source/test/tracker.test.js` runs the Worker in Cloudflare's own runtime, with a stand-in for GitHub: `npm test` in `gitthingy/source`. Then `npm run build` there, commit and push. The site's address in `src/site.js` is written by that build, from `SITE` in the top folder's `wrangler.jsonc`.
+`gitthingy/source/test/tracker.test.js` runs the Worker in Cloudflare's own runtime, with a stand-in for GitHub: `npm test` in `gitthingy/source`. Then `npm run build` there, commit and push. Two files here are written by that build and never by hand: `src/site.js`, the site's address, from `SITE` in the top folder's `wrangler.jsonc`, and `src/look.js`, Trunkline's own colours, buttons, window frames and pictures, from `gitthingy/source/css/trunkline.css` and `gitthingy/img`. So the dashboard changes its look when Trunkline does. What only the dashboard has is in `src/pages.js`.

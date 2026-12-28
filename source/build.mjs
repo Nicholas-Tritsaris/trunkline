@@ -3,7 +3,7 @@
  *   node build.mjs                 build for the site, with a new build number if anything changed since the last one
  *   build({ out, at, api, raw, login, visits, tracker })   used by the tests: somewhere else, for other addresses, with the number left alone
  */
-import { build as bundle } from 'esbuild'; import { createHash, randomInt } from 'node:crypto'; import { cpSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'; import { dirname, join } from 'node:path'; import { fileURLToPath } from 'node:url';
+import { build as bundle, transform } from 'esbuild'; import { createHash, randomInt } from 'node:crypto'; import { cpSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'; import { dirname, join } from 'node:path'; import { fileURLToPath } from 'node:url';
 const HERE = dirname(fileURLToPath(import.meta.url)), SITE = join(HERE, '../..'), read = f => readFileSync(join(HERE, f), 'utf8'), sha = t => createHash('sha256').update(t).digest('base64');
 /** The names Microsoft Clarity, PostHog and Google Tag Manager have for this page (visits.json). All empty means visits are not counted, and the page says so. */
 const counters = () => { const { clarity, posthog, google } = JSON.parse(read('visits.json')); if (!clarity && !posthog && !google) return null; if (!/^[a-z0-9]+$/.test(clarity) || !/^phc_[A-Za-z0-9]+$/.test(posthog) || !/^GTM-[A-Z0-9]+$/.test(google)) throw new Error('visits.json needs the project ID from Clarity, the key from PostHog that starts with phc_ and the container ID from Google that starts with GTM-, or none of them.'); return { clarity, posthog, google }; };
@@ -32,11 +32,22 @@ const put = (out, files) => { mkdirSync(join(out, 'gitthingy'), { recursive: tru
 
 export async function build({ out, ...where }) { put(out, await parts(where, JSON.parse(read('version.json')))); cpSync(join(HERE, '../img'), join(out, 'gitthingy/img'), { recursive: true }); }
 
+/** The visit counter's own pages look like Trunkline because they use its own rules and pictures. These are the ones they need, picked out of css/trunkline.css and ../img. They travel inside the Worker (its src/look.js), so its pages load nothing from anywhere. */
+const SHARED = new Set('btn main link silk big-silk row menubar who toolbar tb-set tb lcd status cell-msg lamp green panel panel-head head-note dlg dlg-head dlg-body dlg-foot say warn site-top wrap brand small'.split(' ')), PLAIN = /^(:root|\*|html|body|button|a|img|p|ul|ol|h[1-3]|\[hidden\]|:focus-visible|::-webkit-scrollbar.*)$/;
+const PICTURES = { logo: 'logo.svg', refresh: 'tool/refresh.svg', map: 'tool/fit.svg', user: 'silk/user.png', page: 'silk/page.png', key: 'silk/key.png', lock: 'silk/lock.png', tick: 'silk/tick.png', error: 'silk/error.png' };
+export async function look() {
+  const data = f => `data:image/${f.endsWith('.svg') ? 'svg+xml' : 'png'};base64,${readFileSync(join(HERE, '../img', f)).toString('base64')}`, wanted = part => { const names = part.match(/[.#][\w-]+/g); return !/fieldset/.test(part) && (names ? names.every(n => SHARED.has(n.slice(1))) : PLAIN.test(part.trim())); };
+  const rules = [...read('css/trunkline.css').replace(/\/\*[\s\S]*?\*\//g, '').split('@media')[0].matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, who, what]) => [who.split(',').filter(wanted).map(w => w.trim()).join(','), what.trim()]).filter(([who]) => who).map(([who, what]) => `${who}{${what}}`).join('');
+  const css = `:root{--metal:url(${data('metal.png')});--weave:url(${data('weave.png')})}` + rules.replaceAll('url(img/metal.png)', 'var(--metal)'); if (/url\((?!data:)/.test(css)) throw new Error('The visit counter would have to load a picture from somewhere.');
+  return `// Written by gitthingy/source/build.mjs from css/trunkline.css and ../img. Change them there, not here.\nexport const TRUNKLINE = ${JSON.stringify((await transform(css, { loader: 'css', minifyWhitespace: true })).code.trim())};\nexport const PICTURES = ${JSON.stringify(Object.fromEntries(Object.entries(PICTURES).map(([name, f]) => [name, data(f)])), null, 1)};\n`;
+}
+
 /** What Cloudflare runs. A change there counts as a new version too. */
-const SERVICES = ['../login/index.js', '../login/seal.js', '../workers/tracker/src/index.js', '../workers/tracker/src/pages.js', '../workers/tracker/src/site.js', '../workers/tracker/wrangler.jsonc'];
+const SERVICES = ['../login/index.js', '../login/seal.js', '../workers/tracker/src/index.js', '../workers/tracker/src/pages.js', '../workers/tracker/src/look.js', '../workers/tracker/src/site.js', '../workers/tracker/wrangler.jsonc'];
 /** A build that differs from the last one in anything but its number, what Cloudflare runs included, gets a new random number, never one used before. */
 export function nextVersion(v, of) { if (v.of === of && v.build) return v; const used = new Set(v.used); let build; do build = randomInt(10000, 100000); while (used.has(build)); return { ...v, build, used: [...v.used, build], of }; }
 async function release() {
+  writeFileSync(join(HERE, '../workers/tracker/src/look.js'), await look());
   writeFileSync(join(HERE, '../workers/tracker/src/site.js'), `// Written by gitthingy/source/build.mjs from SITE in the top folder's wrangler.jsonc. Change it there, not here.\nexport const SITE = '${ADDRESS.slice(0, -1)}';\n`);
   const old = JSON.parse(read('version.json')), pics = readdirSync(join(HERE, '../img'), { recursive: true, withFileTypes: true }).filter(f => f.isFile()).map(f => join(f.parentPath, f.name)).sort().map(f => sha(readFileSync(f))), services = SERVICES.map(read), of = sha(JSON.stringify([old.name, await parts(), pics, services])), v = nextVersion(old, of); put(SITE, await parts({}, v)); writeFileSync(join(HERE, 'version.json'), JSON.stringify(v, null, 2) + '\n');
   console.log(v === old ? `Nothing changed, still ${label(v)}.` : `${label(v)}.`);

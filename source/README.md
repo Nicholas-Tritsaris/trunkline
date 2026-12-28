@@ -56,7 +56,7 @@ If the service is down or not switched on, the page shows no button and works wi
 
 ### Trunkline's own counter
 
-`../workers/tracker` is a counter of its own, with a private dashboard, and its README says how it works. It counts only people who press **Accept** on the notice at the foot of the page. `tracker.html` is that notice, on the outer page and only there. `tracker.json` holds the counter's address, and with no address there is no notice.
+`../workers/tracker` is a counter of its own, with a private dashboard, and its README says how it works. The build picks the dashboard's look out of `css/trunkline.css` and `../img`, so it follows Trunkline's (`SHARED` and `PICTURES` in `build.mjs`). It counts only people who press **Accept** on the notice at the foot of the page. `tracker.html` is that notice, on the outer page and only there. `tracker.json` holds the counter's address, and with no address there is no notice.
 
 ## How tokens are kept safe
 
