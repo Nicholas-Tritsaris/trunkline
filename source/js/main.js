@@ -37,8 +37,10 @@ const hooks = {
   /** Which private repositories may be read is settled on GitHub's own page, for a sign-in and for tokens of both kinds. */
   async manage() {
     if (state.gh.app) {
-      if (!login) return false; const open = window.open(login.choose, '_blank'), text = [open ? 'GitHub has opened in another window. It asks which repositories Trunkline may read.' : 'GitHub asks which repositories Trunkline may read.', 'Pick Only select repositories to choose them one by one, then press Install, or Save if you have done this before. Trunkline can read them and nothing else.', open ? 'The list here fills in by itself when you are done.' : link(login.choose, 'Open GitHub')];
-      choosing = dialog('Choose private repositories', h('div', { class: 'say' }, h('img', { src: 'img/silk/lock.png', width: '32', height: '32', alt: '', class: 'big-silk' }), h('div', null, text.map(t => (t.nodeType ? t : h('p', null, t))))), { width: 440, icon: 'key', buttons: [{ text: 'Look again', main: true, value: true }, { text: 'Close', value: false }] }); const again = await choosing.done; choosing = null; return again;
+      if (!login) return false; const at = Date.now(), page = `${login.choose}?state=choose`, open = window.open(page, '_blank'), text = [open ? 'GitHub has opened in another window. It asks which repositories Trunkline may read.' : 'GitHub asks which repositories Trunkline may read.', 'Pick All repositories, or Only select repositories to choose them one by one. Then press the green button, or Save if you have done this before.', open ? 'Come back here when you are done, and the list fills in by itself.' : link(page, 'Open GitHub')];
+      // After a change to an earlier choice GitHub may keep people on its own page, so coming back to this one is what counts.
+      let looking = false; const back = async () => { if (document.hidden || looking || Date.now() - at < 1500) return; looking = true; if (await state.look?.(true)) choosing?.close(false); looking = false; };
+      choosing = dialog('Choose private repositories', h('div', { class: 'say' }, h('img', { src: 'img/silk/lock.png', width: '32', height: '32', alt: '', class: 'big-silk' }), h('div', null, text.map(t => (t.nodeType ? t : h('p', null, t))))), { width: 440, icon: 'key', buttons: [{ text: 'Look again', main: true, value: true }, { text: 'Close', value: false }] }); document.addEventListener('visibilitychange', back); window.addEventListener('focus', back); const again = await choosing.done; choosing = null; document.removeEventListener('visibilitychange', back); window.removeEventListener('focus', back); return again;
     }
     const { gh } = state, page = gh.fine ? 'https://github.com/settings/personal-access-tokens' : 'https://github.com/settings/tokens';
     return ask('Choose private repositories', gh.fine ? ['GitHub keeps the list of repositories your token may read. To change it, open your tokens, click the Trunkline one, then set Repository access and save.', link(page, 'Open my tokens on GitHub'), 'The token itself stays the same, so you do not have to paste it again. For repositories of an organisation, make a second token and pick the organisation as its Resource owner.']
@@ -99,7 +101,7 @@ async function start() {
 /** The small sign-in window has finished. Every open Trunkline page hears it, and only the one that started it answers. */
 async function hear({ id, tab, ticket, trouble, chosen }) {
   const got = () => window.parent.postMessage({ heard: id }, '*');
-  if (chosen) { if (state.gh.app) { got(); choosing?.close(true); } return; }
+  if (chosen) { if (state.gh.app) { got(); if (choosing) choosing.close(true); else state.look?.(true); } return; }
   if (!isOurs(tab)) return; got(); if (trouble) { drop(tab); return site.say(trouble === 'cancelled' ? 'You pressed Cancel on GitHub, so nothing was shared.' : 'GitHub did not finish the sign-in. Press the button to try again.'); }
   try {
     site.say('Signing in...', false); const gh = new GitHub(await collect(tab, ticket)), { user } = await gh.me(); stopReading(); document.querySelectorAll('.modal').forEach(m => m.remove()); Object.assign(state, fresh(), { gh, rate: gh.rate }); setSession({ user, how: 'github' }); await hooks.newMap();

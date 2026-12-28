@@ -137,20 +137,21 @@ const NAME = /^[\w.-]+$/, FULL = /^[\w.-]+\/[\w.-]+$/, GIST = /^(?:https?:\/\/)?
 /**
  * Public work comes from the account's public pages. With a token, GitHub also lists whatever else that token
  * may see. With the GitHub button, private repositories come only from what the person chose on GitHub's own page. `mine` marks what belongs on a map of this account; the rest is listed but not ticked.
+ * `chosen` is how many accounts the person has put Trunkline on at GitHub: 0 means that step was never done, -1 that GitHub did not say.
  */
 export async function discover(gh, login, { extra = [], secretGists = false } = {}) {
-  const found = new Map(), gists = new Map(), problems = [], me = login.toLowerCase(); let allowed = 0;
+  const found = new Map(), gists = new Map(), problems = [], me = login.toLowerCase(); let allowed = 0, chosen = -1;
   const add = (r, mine) => { if (!r?.full_name || r.disabled) return; const k = r.full_name.toLowerCase(), was = found.get(k); if (!was && r.private) allowed++; found.set(k, { kind: 'repo', id: r.full_name, meta: repoMeta(r), empty: r.size === 0 && !r.pushed_at, maybeEmpty: r.size === 0, mine: !!(was?.mine || mine || k.startsWith(me + '/')) }); }, addGist = (g, mine = true) => { if (g?.id) gists.set(g.id, { kind: 'gist', id: 'gist:' + g.id, meta: gistMeta(g), mine }); };
   const soft = (name, job) => job.catch(e => { if (e.status === 401 || e.status === 429) throw e; problems.push(`${name}: ${e.message}`); return []; });
   const jobs = [gh.all(`/users/${login}/repos?type=owner&sort=pushed`, 'The repository list').then(l => l.forEach(r => add(r, true))), soft('Gists', gh.all(secretGists && !gh.open ? '/gists' : `/users/${login}/gists`, 'The gist list')).then(l => l.forEach(g => { if (g.public || secretGists) addGist(g); }))];
-  if (gh.app) jobs.push(soft('Private repositories', gh.all('/user/installations', 'The list of what you chose', { field: 'installations' })).then(l => Promise.all(l.filter(i => !i.suspended_at).map(async i => { for (const r of await soft(i.account?.login || 'Private repositories', gh.all(`/user/installations/${i.id}/repositories`, 'The list of what you chose', { field: 'repositories' }))) add(r, r.private); }))));
+  if (gh.app) jobs.push(soft('Private repositories', gh.all('/user/installations', 'The list of what you chose', { field: 'installations' }).then(l => { chosen = l.length; return l; })).then(l => Promise.all(l.filter(i => !i.suspended_at).map(async i => { for (const r of await soft(i.account?.login || 'Private repositories', gh.all(`/user/installations/${i.id}/repositories`, 'The list of what you chose', { field: 'repositories' }))) add(r, r.private); }))));
   else if (!gh.open) jobs.push(soft('Private repositories', gh.all('/user/repos?sort=pushed', 'The list of what this token may read')).then(l => l.forEach(r => add(r, gh.fine && r.private))));
   await Promise.all(jobs);
   for (const x of extra.slice(0, 20)) {
     const t = String(x).trim(), g = t.match(GIST), q = t.replace(/^https?:\/\/(www\.)?github\.com\//i, '').replace(/[?#].*$/, '').replace(/\/(tree|blob)\/.*$/, '').replace(/\.git$|\/+$/g, ''); if (!t) continue;
     try { if (g) addGist(await gh.json(`/gists/${g[1].toLowerCase()}`, 'That gist')); else if (FULL.test(q)) add(await gh.json(`/repos/${q}`, q), true); else if (NAME.test(q)) (await account(gh, q)).forEach(r => add(r, true)); else problems.push(`"${t}" is not an account, an owner/repository name or a gist address.`); } catch (e) { if (e.status === 401 || e.status === 429) throw e; problems.push(e.message); }
   }
-  const late = m => [...m.values()].sort((a, b) => (a.mine !== b.mine ? (a.mine ? -1 : 1) : a.meta.pushed < b.meta.pushed ? 1 : a.meta.pushed > b.meta.pushed ? -1 : a.id < b.id ? -1 : 1)); return { items: [...late(found), ...late(gists)], problems, allowed };
+  const late = m => [...m.values()].sort((a, b) => (a.mine !== b.mine ? (a.mine ? -1 : 1) : a.meta.pushed < b.meta.pushed ? 1 : a.meta.pushed > b.meta.pushed ? -1 : a.id < b.id ? -1 : 1)); return { items: [...late(found), ...late(gists)], problems, allowed, chosen };
 }
 /** An organisation's own list also holds the private repositories a token may see in it. */
 async function account(gh, q) { if (!gh.open) try { return await gh.all(`/orgs/${q}/repos?sort=pushed`, `The organisation ${q}`); } catch (e) { if (e.status !== 404 && e.status !== 403) throw e; } return gh.all(`/users/${q}/repos?sort=pushed`, `The account ${q}`); }
