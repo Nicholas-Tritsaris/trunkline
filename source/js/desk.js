@@ -91,7 +91,7 @@ export function Desk(root, hooks) {
     display(app.name, [plural(repos, 'repository', 'repositories'), gists ? `, ${plural(gists, 'gist')}` : '', `, ${plural(files, 'file')}, ${plural(G.M, 'link')}`]);
   }
   app.busy = (a, b) => { if (a) display(a, b); else idle(); };
-  app.session = s => { fill(root.querySelector('.who'), s?.user ? [silk('user'), s.user.login] : [silk('user_gray'), 'Not signed in']); fill(cells.rate, s?.rate ? `GitHub requests left: ${n(s.rate.left)}` : 'GitHub: not used yet'); fill(cells.lamp, h('i', { class: 'lamp ' + (s?.user ? 'green' : 'amber') }), !s?.user ? 'Signed out' : s.how === 'token' ? 'Signed in' : 'Public view'); make.disabled = again.disabled = !hooks.canMake(); };
+  app.session = s => { fill(root.querySelector('.who'), s?.user ? [silk('user'), s.user.login] : [silk('user_gray'), 'Not signed in']); fill(cells.rate, s?.rate ? `GitHub requests left: ${n(s.rate.left)}` : 'GitHub: not used yet'); fill(cells.lamp, h('i', { class: 'lamp ' + (s?.user ? 'green' : 'amber') }), !s?.user ? 'Signed out' : s.how === 'public' ? 'Public view' : 'Signed in'); make.disabled = again.disabled = !hooks.canMake(); };
   function moved() {
     if (!app.G) return; const [lo, hi] = view.limits(), t = Math.log(view.cam.k / lo) / Math.log(hi / lo); thumb.style.top = `${Math.round((1 - t) * TRACK)}px`; track.setAttribute('aria-valuenow', String(Math.round(t * 100))); fill(cells.scale, `Zoom ${view.cam.k < 0.1 ? (view.cam.k * 100).toFixed(1) : Math.round(view.cam.k * 100)}%`); frameMini(); placeBalloon();
   }

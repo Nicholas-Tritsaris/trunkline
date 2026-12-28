@@ -1,21 +1,23 @@
 /**
- * Puts the page together: ../../gitthingy.html, ../app.html, ../app.js and ../app.css.
+ * Puts the page together: ../../gitthingy.html, ../app.html, ../app.js, ../app.css and ../signed-in.html.
  *   node build.mjs                 build for the site, with a new build number if anything changed since the last one
- *   build({ out, at, api, raw })   used by the tests: somewhere else, for other addresses, with the number left alone
+ *   build({ out, at, api, raw, login })   used by the tests: somewhere else, for other addresses, with the number left alone
  */
 import { build as bundle } from 'esbuild'; import { createHash, randomInt } from 'node:crypto'; import { cpSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'; import { dirname, join } from 'node:path'; import { fileURLToPath } from 'node:url';
 const HERE = dirname(fileURLToPath(import.meta.url)), SITE = join(HERE, '../..'), read = f => readFileSync(join(HERE, f), 'utf8'), sha = t => createHash('sha256').update(t).digest('base64');
+/** Where the GitHub login runs (login.json). Empty means the page has no such button. */
+const service = () => { const { address } = JSON.parse(read('login.json')); if (address && !/^https:\/\/[a-z0-9.-]+$/.test(address)) throw new Error('login.json needs an address like https://name.workers.dev, with nothing after it.'); return address; };
 export const ADDRESS = 'https://blocksco.moe.page/', label = v => `Version ${v.name}, build ${v.build}`;
 
-/** What the page may do. `connect-src` is the one that matters most: it is the only list of places the token could ever go. */
-const rules = (at, api, raw) => `default-src 'none'; script-src ${at}gitthingy/app.js; worker-src blob:; connect-src ${api} ${raw}; style-src ${at}gitthingy/app.css 'unsafe-inline'; img-src ${at}gitthingy/img/ https://avatars.githubusercontent.com data: blob:; base-uri 'none'; form-action 'none'`;
+/** What the page may do. `connect-src` is the one that matters most: it is the only list of places a token could ever go. */
+const rules = (at, api, raw, login) => `default-src 'none'; script-src ${at}gitthingy/app.js; worker-src blob:; connect-src ${api} ${raw}${login ? ' ' + login : ''}; style-src ${at}gitthingy/app.css 'unsafe-inline'; img-src ${at}gitthingy/img/ https://avatars.githubusercontent.com data: blob:; base-uri 'none'; form-action 'none'`;
 
-async function parts({ at = ADDRESS, api = 'https://api.github.com', raw = 'https://raw.githubusercontent.com', test = false } = {}, version) {
-  const common = { bundle: true, write: false, format: 'iife', target: ['es2022', 'safari15.4'], charset: 'utf8', legalComments: 'none', define: { __API__: JSON.stringify(api), __RAW__: JSON.stringify(raw), __VERSION__: JSON.stringify(version ? label(version) : ''), __TEST__: String(test) } };
+async function parts({ at = ADDRESS, api = 'https://api.github.com', raw = 'https://raw.githubusercontent.com', login = service(), test = false } = {}, version) {
+  const common = { bundle: true, write: false, format: 'iife', target: ['es2022', 'safari15.4'], charset: 'utf8', legalComments: 'none', define: { __API__: JSON.stringify(api), __RAW__: JSON.stringify(raw), __LOGIN__: JSON.stringify(login), __VERSION__: JSON.stringify(version ? label(version) : ''), __TEST__: String(test) } };
   const reader = (await bundle({ ...common, minify: true, entryPoints: [join(HERE, 'js/reader.js')] })).outputFiles[0].text;
   const app = (await bundle({ ...common, minifyWhitespace: true, minifySyntax: true, entryPoints: [join(HERE, 'js/main.js')], plugins: [{ name: 'reader', setup(b) { b.onResolve({ filter: /^reader-text$/ }, () => ({ path: 'reader', namespace: 'reader' })); b.onLoad({ filter: /.*/, namespace: 'reader' }, () => ({ contents: reader, loader: 'text' })); } }] })).outputFiles[0].text;
-  const shell = read('shell.html'), style = shell.match(/<style>([\s\S]*?)<\/style>/)[1], fill = (t, r) => t.replace('{{RULES}}', r).replaceAll('{{BUILD}}', String(version?.build ?? ''));
-  return { 'gitthingy/app.js': app, 'gitthingy/app.css': read('css/trunkline.css'), 'gitthingy/app.html': fill(read('app.html'), rules(at, api, raw)), 'gitthingy.html': fill(shell, `default-src 'none'; frame-src ${at}gitthingy/app.html; style-src 'sha256-${sha(style)}'; img-src ${at}gitthingy/img/; base-uri 'none'; form-action 'none'`) };
+  const shell = read('shell.html'), end = read('signed-in.html'), part = (t, tag) => `'sha256-${sha(t.match(new RegExp(`<${tag}>([\\s\\S]*?)</${tag}>`))[1])}'`, fill = (t, r) => t.replace('{{RULES}}', r).replaceAll('{{BUILD}}', String(version?.build ?? ''));
+  return { 'gitthingy/app.js': app, 'gitthingy/app.css': read('css/trunkline.css'), 'gitthingy/app.html': fill(read('app.html'), rules(at, api, raw, login)), 'gitthingy/signed-in.html': fill(end, `default-src 'none'; script-src ${part(end, 'script')}; style-src ${part(end, 'style')}; img-src ${at}gitthingy/img/; base-uri 'none'; form-action 'none'`), 'gitthingy.html': fill(shell, `default-src 'none'; frame-src ${at}gitthingy/app.html; script-src ${part(shell, 'script')}; style-src ${part(shell, 'style')}; img-src ${at}gitthingy/img/; base-uri 'none'; form-action 'none'`) };
 }
 const put = (out, files) => { mkdirSync(join(out, 'gitthingy'), { recursive: true }); for (const [f, t] of Object.entries(files)) writeFileSync(join(out, f), t); };
 

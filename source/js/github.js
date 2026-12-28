@@ -30,6 +30,8 @@ export class GitHub {
   #token; constructor(token = '') { this.#token = token; this.limits = {}; this.noGraph = false; this.onWait = null; }
   get open() { return !this.#token; }
   get fine() { return this.#token.startsWith('github_pat_'); }
+  /** Signed in with the GitHub button, rather than with a token somebody pasted. */
+  get app() { return this.#token.startsWith('ghu_'); }
   /** The tightest of GitHub's hourly allowances seen so far. */
   get rate() { return Object.values(this.limits).sort((a, b) => a.left / (a.limit || 1) - b.left / (b.limit || 1))[0] || null; }
   /** For handing to a background reader. */
@@ -58,18 +60,18 @@ export class GitHub {
   async #trouble(res, what) {
     let said = ''; try { const t = (await res.text()).slice(0, 4000); said = /json/.test(res.headers.get('content-type') || '') ? JSON.parse(t).message || '' : t; } catch { }
     const spent = Object.values(this.limits).find(l => l.left === 0), low = what.charAt(0).toLowerCase() + what.slice(1);
-    if (res.status === 401) return new Trouble('GitHub does not accept that token. It may have run out, been deleted, or been copied only in part.', 401);
-    if ((res.status === 403 || res.status === 429) && (spent || /rate limit/i.test(said))) return new Trouble(`GitHub's hourly request limit is used up. It resets at ${clock(spent?.reset)}.${this.open ? ' With a token the limit is 5,000 requests an hour instead of 60.' : ''}`, 429);
-    if (res.status === 429) return new Trouble(`GitHub is asking for a break. Try again in a few minutes.${this.open ? ' With a token it is much more patient.' : ''}`, 429);
-    if (res.status === 403) return new Trouble(`GitHub does not let this token read ${low}.`, 403);
-    if (res.status === 404) return new Trouble(`${what} was not found, or it may not be seen ${this.open ? 'without a token' : 'with this token'}.`, 404);
+    if (res.status === 401) return new Trouble(this.app ? 'Your sign-in has ended. Sign in again to carry on.' : 'GitHub does not accept that token. It may have run out, been deleted, or been copied only in part.', 401);
+    if ((res.status === 403 || res.status === 429) && (spent || /rate limit/i.test(said))) return new Trouble(`GitHub's hourly request limit is used up. It resets at ${clock(spent?.reset)}.${this.open ? ' Signed in, the limit is 5,000 requests an hour instead of 60.' : ''}`, 429);
+    if (res.status === 429) return new Trouble(`GitHub is asking for a break. Try again in a few minutes.${this.open ? ' It is much more patient with people who sign in.' : ''}`, 429);
+    if (res.status === 403) return new Trouble(`GitHub does not let ${this.app ? 'Trunkline' : 'this token'} read ${low}.`, 403);
+    if (res.status === 404) return new Trouble(`${what} was not found, or it may not be seen ${this.open ? 'without signing in' : this.app ? 'until you choose it on GitHub' : 'with this token'}.`, 404);
     if (res.status === 409) return new Trouble(`${what} is empty.`, 409);
     return new Trouble(`GitHub did not send ${low} (${res.status}).`, res.status);
   }
   async json(path, what, signal) { return (await this.ask(path, { what, signal })).json(); }
-  /** Every page of a list. */
-  async all(path, what, max = 5000) {
-    const out = []; for (let page = 1; out.length < max; page++) { const list = await this.json(`${path}${path.includes('?') ? '&' : '?'}per_page=100&page=${page}`, what); if (!Array.isArray(list)) break; out.push(...list); if (list.length < 100) break; }
+  /** Every page of a list. Some lists come wrapped, under the name `field`. */
+  async all(path, what, { max = 5000, field = '' } = {}) {
+    const out = []; for (let page = 1; out.length < max; page++) { const got = await this.json(`${path}${path.includes('?') ? '&' : '?'}per_page=100&page=${page}`, what), list = field ? got[field] : got; if (!Array.isArray(list)) break; out.push(...list); if (list.length < 100) break; }
     return out;
   }
   /** Who the token belongs to, and what an older token is allowed to do. */
@@ -134,14 +136,15 @@ const NAME = /^[\w.-]+$/, FULL = /^[\w.-]+\/[\w.-]+$/, GIST = /^(?:https?:\/\/)?
 
 /**
  * Public work comes from the account's public pages. With a token, GitHub also lists whatever else that token
- * may see. `mine` marks what belongs on a map of this account; the rest is listed but not ticked.
+ * may see. With the GitHub button, private repositories come only from what the person chose on GitHub's own page. `mine` marks what belongs on a map of this account; the rest is listed but not ticked.
  */
 export async function discover(gh, login, { extra = [], secretGists = false } = {}) {
   const found = new Map(), gists = new Map(), problems = [], me = login.toLowerCase(); let allowed = 0;
   const add = (r, mine) => { if (!r?.full_name || r.disabled) return; const k = r.full_name.toLowerCase(), was = found.get(k); if (!was && r.private) allowed++; found.set(k, { kind: 'repo', id: r.full_name, meta: repoMeta(r), empty: r.size === 0 && !r.pushed_at, maybeEmpty: r.size === 0, mine: !!(was?.mine || mine || k.startsWith(me + '/')) }); }, addGist = (g, mine = true) => { if (g?.id) gists.set(g.id, { kind: 'gist', id: 'gist:' + g.id, meta: gistMeta(g), mine }); };
   const soft = (name, job) => job.catch(e => { if (e.status === 401 || e.status === 429) throw e; problems.push(`${name}: ${e.message}`); return []; });
   const jobs = [gh.all(`/users/${login}/repos?type=owner&sort=pushed`, 'The repository list').then(l => l.forEach(r => add(r, true))), soft('Gists', gh.all(secretGists && !gh.open ? '/gists' : `/users/${login}/gists`, 'The gist list')).then(l => l.forEach(g => { if (g.public || secretGists) addGist(g); }))];
-  if (!gh.open) jobs.push(soft('Private repositories', gh.all('/user/repos?sort=pushed', 'The list of what this token may read')).then(l => l.forEach(r => add(r, gh.fine && r.private))));
+  if (gh.app) jobs.push(soft('Private repositories', gh.all('/user/installations', 'The list of what you chose', { field: 'installations' })).then(l => Promise.all(l.filter(i => !i.suspended_at).map(async i => { for (const r of await soft(i.account?.login || 'Private repositories', gh.all(`/user/installations/${i.id}/repositories`, 'The list of what you chose', { field: 'repositories' }))) add(r, r.private); }))));
+  else if (!gh.open) jobs.push(soft('Private repositories', gh.all('/user/repos?sort=pushed', 'The list of what this token may read')).then(l => l.forEach(r => add(r, gh.fine && r.private))));
   await Promise.all(jobs);
   for (const x of extra.slice(0, 20)) {
     const t = String(x).trim(), g = t.match(GIST), q = t.replace(/^https?:\/\/(www\.)?github\.com\//i, '').replace(/[?#].*$/, '').replace(/\/(tree|blob)\/.*$/, '').replace(/\.git$|\/+$/g, ''); if (!t) continue;

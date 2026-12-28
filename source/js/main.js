@@ -4,6 +4,7 @@ import { Desk } from './desk.js';
 import { Site, guide, privacy } from './site.js';
 import { dialog, tell, ask, chooseSources, makeMap, report, stopReading } from './dialogs.js';
 import { GitHub, discover, readToken, tokenPage } from './github.js';
+import { cancel, collect, drop, isOurs, openLogin, service } from './login.js';
 import sample from '../data/sample.json';
 import { unify, fullName, KIND } from '../core/unify.js';
 import { layout } from '../core/layout.js';
@@ -12,7 +13,7 @@ import { MapView } from './map/view.js';
 
 const FORMAT = 'trunkline-map', fresh = () => ({ pick: null, extra: null, seen: null, secretGists: false, problem: '' });
 // The token lives in `state.gh` and nowhere else: not in the address, not in storage, not on the page. Closing or reloading the page drops it.
-const state = { session: null, rate: null, gh: new GitHub(), ...fresh() }, made = new Map(); let desk = null, site = null;
+const state = { session: null, rate: null, gh: new GitHub(), ...fresh() }, made = new Map(); let desk = null, site = null, login = null, choosing = null;
 const site$ = $('site'), desk$ = $('desk');
 
 // A page that hosts this copy can take over saving, for places where a page may not start a download itself.
@@ -28,13 +29,17 @@ window.addEventListener('pageshow', e => { if (e.persisted) location.reload(); e
 function show(which) { site$.hidden = which !== 'site'; desk$.hidden = which !== 'desk'; document.body.className = which; if (which === 'desk') { desk.size(); desk.view.fit(false); $('map')?.focus({ preventScroll: true }); } else { site.go('home'); } }
 
 const hooks = {
-  canMake: () => !!state.session, signedIn: () => state.session?.how === 'token', download, home: () => show('site'),
+  canMake: () => !!state.session, signedIn: () => !!state.session && state.session.how !== 'public', download, home: () => show('site'),
   async newMap() {
     if (!state.session) { show('site'); return; }
     const items = await chooseSources(state, { manage: () => hooks.manage() }); if (state.gone) return ended(); if (items?.length) await run(items);
   },
-  /** Which repositories a token may read is settled on GitHub's own page, for this token as well as for a new one. */
-  manage() {
+  /** Which private repositories may be read is settled on GitHub's own page, for a sign-in and for tokens of both kinds. */
+  async manage() {
+    if (state.gh.app) {
+      if (!login) return false; const open = window.open(login.choose, '_blank'), text = [open ? 'GitHub has opened in another window. It asks which repositories Trunkline may read.' : 'GitHub asks which repositories Trunkline may read.', 'Pick Only select repositories to choose them one by one, then press Install, or Save if you have done this before. Trunkline can read them and nothing else.', open ? 'The list here fills in by itself when you are done.' : link(login.choose, 'Open GitHub')];
+      choosing = dialog('Choose private repositories', h('div', { class: 'say' }, h('img', { src: 'img/silk/lock.png', width: '32', height: '32', alt: '', class: 'big-silk' }), h('div', null, text.map(t => (t.nodeType ? t : h('p', null, t))))), { width: 440, icon: 'key', buttons: [{ text: 'Look again', main: true, value: true }, { text: 'Close', value: false }] }); const again = await choosing.done; choosing = null; return again;
+    }
     const { gh } = state, page = gh.fine ? 'https://github.com/settings/personal-access-tokens' : 'https://github.com/settings/tokens';
     return ask('Choose private repositories', gh.fine ? ['GitHub keeps the list of repositories your token may read. To change it, open your tokens, click the Trunkline one, then set Repository access and save.', link(page, 'Open my tokens on GitHub'), 'The token itself stays the same, so you do not have to paste it again. For repositories of an organisation, make a second token and pick the organisation as its Resource owner.']
       : ['This older kind of token reads private repositories only when its repo box is ticked, and that box also lets it change them.', link(tokenPage(), 'Make a read-only token instead'), 'Then sign out here and paste the new one.'], 'I changed it, look again', 'Close', 'key');
@@ -44,7 +49,9 @@ const hooks = {
     try { const r = await discover(state.gh, state.session.user.login, { extra: state.extra || [], secretGists: state.secretGists }); for (const i of r.items) now.set(i.id, i); } catch (e) { desk.busy(); return e.status === 401 ? ended() : tell('Refresh', e.message, 'exclamation'); }
     desk.busy(); await run(desk.shards.map(s => now.get(s.id) || { kind: s.kind, id: s.id, meta: { ...s.meta, pushed: '' } }));
   },
-  signOut: () => leave(state.session?.how === 'token' ? 'out' : ''),
+  async signOut() { const { gh, session } = state; if (session?.how !== 'github') return leave(session?.how === 'token' ? 'out' : ''); stopReading(); document.documentElement.style.visibility = 'hidden'; return leave(await cancel(gh.key) ? 'bye' : 'byebye'); },
+  /** The GitHub button: opens the small window. What comes back arrives in `hear`, below. */
+  login() { if (!openLogin()) throw new Error('Your browser did not open the window. Allow pop-ups for this page, then press the button again.'); },
   /** Signs in with a pasted token. The box is emptied by the page before this runs. */
   async signIn(text) {
     const { token } = readToken(text), gh = new GitHub(token), { user, scopes } = await gh.me(), wide = scopes.filter(s => !['gist', 'read:user', 'user:email', 'read:org'].includes(s)); Object.assign(state, fresh(), { gh, rate: gh.rate }); setSession({ user, how: 'token', fine: gh.fine });
@@ -65,11 +72,11 @@ const hooks = {
   demo: () => drawDemo(), report: () => report(desk), privacy: () => dialog('Privacy', h('div', { class: 'doc' }, privacy()), { width: 640, icon: 'lock', cls: 'tall', buttons: [{ text: 'Close', main: true }] }),
   guide: () => dialog('User guide', h('div', { class: 'doc' }, guide()), { width: 640, icon: 'help', cls: 'tall', buttons: [{ text: 'Close', main: true }] }), keys: () => dialog('Keyboard shortcuts', h('div', { class: 'doc' }, guide().slice(-2)), { width: 420, icon: 'keyboard', buttons: [{ text: 'Close', main: true }] }),
   about: () => dialog('About Trunkline', h('div', { class: 'about' }, h('img', { src: 'img/logo.svg', width: '64', height: '64', alt: '' }), h('strong', null, 'Trunkline'), h('p', null, VERSION), h('p', null, 'A road atlas for everything in your GitHub account.'), h('p', { class: 'small' }, 'Silk icons by Mark James, Creative Commons Attribution 2.5. Not made by or connected with GitHub.')), { width: 340, icon: 'information', buttons: [{ text: 'OK', main: true }] }),
-  async source(id, path) { const r = desk.shards.find(q => q.id === id), gh = state.gh; if (r?.meta.private && r.kind !== 'gist' && gh.open) throw new Error('This file is private. Sign in with your token to read it from GitHub.'); const t = await gh.text(r, path); state.onRate(gh.rate); return t; },
+  async source(id, path) { const r = desk.shards.find(q => q.id === id), gh = state.gh; if (r?.meta.private && r.kind !== 'gist' && gh.open) throw new Error('This file is private. Sign in to read it from GitHub.'); const t = await gh.text(r, path); state.onRate(gh.rate); return t; },
 };
 
 function open(shards, name) { desk.open(shards, name); show('desk'); }
-const ended = () => leave('ended');
+const ended = () => leave(state.gh.app ? 'over' : 'ended');
 async function run(items) {
   const { gh, session } = state; show('desk'); const r = await makeMap(gh, items, { had: made, log: desk.tabs.log, busy: desk.busy }); if (gh !== state.gh) return; if (r?.rate) state.onRate(r.rate);
   if (r?.ended && !r.shards.length) return ended(); if (!r) { if (!desk.shards.length) show('site'); return; }
@@ -86,10 +93,24 @@ async function start() {
   site = Site(site$, { ...hooks, sample: () => open(sample.shards, sample.name), hasMap: () => !!desk.shards.length, toMap: () => show('desk') });
   const note = location.hash.slice(1); if (note) try { history.replaceState(null, '', location.pathname); } catch { }
   setSession(null); show('site'); if (NOTES[note]) tell(...NOTES[note]);
+  window.addEventListener('message', e => { if (e.source === window.parent && e.data?.signIn) hear(e.data.signIn); });
+  login = await service(); if (login) site.canLogin();
+}
+/** The small sign-in window has finished. Every open Trunkline page hears it, and only the one that started it answers. */
+async function hear({ id, tab, ticket, trouble, chosen }) {
+  const got = () => window.parent.postMessage({ heard: id }, '*');
+  if (chosen) { if (state.gh.app) { got(); choosing?.close(true); } return; }
+  if (!isOurs(tab)) return; got(); if (trouble) { drop(tab); return site.say(trouble === 'cancelled' ? 'You pressed Cancel on GitHub, so nothing was shared.' : 'GitHub did not finish the sign-in. Press the button to try again.'); }
+  try {
+    site.say('Signing in...', false); const gh = new GitHub(await collect(tab, ticket)), { user } = await gh.me(); stopReading(); document.querySelectorAll('.modal').forEach(m => m.remove()); Object.assign(state, fresh(), { gh, rate: gh.rate }); setSession({ user, how: 'github' }); await hooks.newMap();
+  } catch (e) { site.say(e.message); }
 }
 const link = (href, text) => h('p', null, h('a', { href, target: '_blank', rel: 'noopener noreferrer' }, text));
 const NOTES = {
   out: ['Signed out', ['Trunkline has forgotten your token and your map.', 'The token itself still works until the day you set for it. To end it now, delete it on GitHub.', link('https://github.com/settings/personal-access-tokens', 'Open my tokens on GitHub')]],
+  bye: ['Signed out', ['Trunkline has forgotten your sign-in and your map, and GitHub has cancelled the sign-in.']],
+  byebye: ['Signed out', ['Trunkline has forgotten your sign-in and your map.', 'GitHub could not be told just now, so the sign-in ends by itself within 8 hours. To end it now, press Revoke beside Trunkline on GitHub.', link('https://github.com/settings/apps/authorizations', 'Open my authorised GitHub Apps')]],
+  over: ['Signed out', ['Your sign-in has ended. It lasts 8 hours, or until you take it back on GitHub. Sign in again to carry on.']],
   ended: ['Signed out', ['GitHub no longer accepts that token. It may have run out or been deleted. Make a new one to carry on.']],
 };
 // Every other page at this address shares its storage and could look into this one, so Trunkline only runs inside the sealed frame that gitthingy.html gives it.

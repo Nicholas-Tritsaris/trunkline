@@ -8,7 +8,7 @@
      own that no other page can read. Never add allow-same-origin here. -->
 <meta http-equiv="Content-Security-Policy" content="{{RULES}}">
 <title>Trunkline: your whole GitHub account on one map</title>
-<meta name="description" content="One road map of every repository, folder, file and link in a GitHub account. Runs in your browser, with no server and nothing kept.">
+<meta name="description" content="One road map of every repository, folder, file and link in a GitHub account. Runs in your browser and keeps nothing.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#1c6e40">
 <link rel="icon" href="gitthingy/img/logo.svg" type="image/svg+xml">
@@ -17,5 +17,11 @@
 <body>
 <noscript><p>Trunkline draws its map with JavaScript. Switch JavaScript on for this page to use it.</p></noscript>
 <iframe title="Trunkline" src="gitthingy/app.html?v={{BUILD}}" sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads" allow="clipboard-write *" referrerpolicy="no-referrer"></iframe>
+<script>
+// The sealed page cannot hear the sign-in window by itself, so this passes its message in, and the answer back out.
+const frame = document.querySelector('iframe'), line = new BroadcastChannel('trunkline sign-in');
+line.onmessage = e => { if (e.data && e.data.id) frame.contentWindow.postMessage({ signIn: e.data }, '*'); };
+addEventListener('message', e => { if (e.source === frame.contentWindow && e.data && typeof e.data.heard === 'string') line.postMessage({ heard: e.data.heard }); });
+</script>
 </body>
 </html>

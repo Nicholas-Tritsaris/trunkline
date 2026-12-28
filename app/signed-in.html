@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- Made by gitthingy/source/build.mjs. Change the source, not this file.
+     The small sign-in window ends here. It hands what is after the # to the open Trunkline page and closes. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-+9Hy20+i6GbhQcbJll9yfDRPtTFK0iUbBLe2Rk99IZk='; style-src 'sha256-wxXU6aTW3jCngc/3AtV6xWe8pM3CCJrV0iU19GLI4JM='; img-src https://blocksco.moe.page/gitthingy/img/; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<title>Trunkline</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="img/logo.svg" type="image/svg+xml">
+<style>body{margin:0;padding:40px 20px;text-align:center;font:14px/1.5 Tahoma,Verdana,sans-serif;color:#1c2227;background:#d6dce0}a{color:#1f55a0}</style>
+</head>
+<body>
+<img src="img/logo.svg" width="48" height="48" alt="">
+<p id="say" role="status">One moment...</p>
+<script>
+const q = new URLSearchParams(location.hash.slice(1)), say = document.getElementById('say'), id = crypto.randomUUID(), line = new BroadcastChannel('trunkline sign-in');
+history.replaceState(null, '', location.pathname);
+let heard = false;
+line.onmessage = e => { if (e.data && e.data.heard === id) { heard = true; say.textContent = 'Done. You can close this window and go back to Trunkline.'; window.close(); } };
+line.postMessage({ id, tab: q.get('n') || '', ticket: q.get('t') || '', trouble: q.get('e') || '', chosen: q.get('chosen') || '' });
+setTimeout(() => { if (heard) return; const a = document.createElement('a'); a.href = '../gitthingy.html'; a.textContent = 'Open Trunkline'; say.replaceChildren('The Trunkline page that started this is no longer open. ', a); }, 4000);
+</script>
+</body>
+</html>
