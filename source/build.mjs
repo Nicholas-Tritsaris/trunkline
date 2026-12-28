@@ -23,10 +23,10 @@ const put = (out, files) => { mkdirSync(join(out, 'gitthingy'), { recursive: tru
 
 export async function build({ out, ...where }) { put(out, await parts(where, JSON.parse(read('version.json')))); cpSync(join(HERE, '../img'), join(out, 'gitthingy/img'), { recursive: true }); }
 
-/** A build that differs from the last one in anything but its number gets a new random number, never one used before. */
+/** A build that differs from the last one in anything but its number, the login service included, gets a new random number, never one used before. */
 export function nextVersion(v, of) { if (v.of === of && v.build) return v; const used = new Set(v.used); let build; do build = randomInt(10000, 100000); while (used.has(build)); return { ...v, build, used: [...v.used, build], of }; }
 async function release() {
-  const old = JSON.parse(read('version.json')), pics = readdirSync(join(HERE, '../img'), { recursive: true, withFileTypes: true }).filter(f => f.isFile()).map(f => join(f.parentPath, f.name)).sort().map(f => sha(readFileSync(f))), of = sha(JSON.stringify([old.name, await parts(), pics])), v = nextVersion(old, of); put(SITE, await parts({}, v)); writeFileSync(join(HERE, 'version.json'), JSON.stringify(v, null, 2) + '\n');
+  const old = JSON.parse(read('version.json')), pics = readdirSync(join(HERE, '../img'), { recursive: true, withFileTypes: true }).filter(f => f.isFile()).map(f => join(f.parentPath, f.name)).sort().map(f => sha(readFileSync(f))), login = ['index.js', 'seal.js'].map(f => read('../login/' + f)), of = sha(JSON.stringify([old.name, await parts(), pics, login])), v = nextVersion(old, of); put(SITE, await parts({}, v)); writeFileSync(join(HERE, 'version.json'), JSON.stringify(v, null, 2) + '\n');
   console.log(v === old ? `Nothing changed, still ${label(v)}.` : `${label(v)}.`);
 }
 if (process.argv[1] === fileURLToPath(import.meta.url)) await release();
