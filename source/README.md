@@ -61,7 +61,7 @@ GitHub allows 5,000 requests an hour with a token, counted separately for lists 
 
 A computer reads up to 120 MB of text and 100,000 files in one repository, a phone 40 MB and 30,000 files. Files over 1 MB, lock files, minified files and third-party folders are drawn but not read. Links are found by reading the text, not by running it, and only the default branch is mapped.
 
-One token covers one owner. For an organisation's private repositories, make a token with the organisation as its Resource owner. GitHub does not say whether it lists secret gists for the GitHub button or for fine-grained tokens. If one is missing, paste its address under **Add something else**.
+One token covers one owner. For an organisation's private repositories, make a token with the organisation as its Resource owner. Secret gists are not promised by GitHub's guide for the GitHub button or for a read-only token, and the one gist permission an app or such a token can have also allows changing and deleting gists, so Trunkline does not ask for it. The tick box shows whatever GitHub lists, and a gist can be added by its address. An older token with the `gist` box ticked lists them, and it can change them too.
 
 ## Using the map
 

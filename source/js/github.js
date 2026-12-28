@@ -60,6 +60,7 @@ export class GitHub {
   async #trouble(res, what) {
     let said = ''; try { const t = (await res.text()).slice(0, 4000); said = /json/.test(res.headers.get('content-type') || '') ? JSON.parse(t).message || '' : t; } catch { }
     const spent = Object.values(this.limits).find(l => l.left === 0), low = what.charAt(0).toLowerCase() + what.slice(1);
+    if (res.status === 401 && this.open) return new Trouble(`${what} can be read only by somebody who has signed in.`, 403);
     if (res.status === 401) return new Trouble(this.app ? 'Your sign-in has ended. Sign in again to carry on.' : 'GitHub does not accept that token. It may have run out, been deleted, or been copied only in part.', 401);
     if ((res.status === 403 || res.status === 429) && (spent || /rate limit/i.test(said))) return new Trouble(`GitHub's hourly request limit is used up. It resets at ${clock(spent?.reset)}.${this.open ? ' Signed in, the limit is 5,000 requests an hour instead of 60.' : ''}`, 429);
     if (res.status === 429) return new Trouble(`GitHub is asking for a break. Try again in a few minutes.${this.open ? ' It is much more patient with people who sign in.' : ''}`, 429);
@@ -74,6 +75,8 @@ export class GitHub {
     const out = []; for (let page = 1; out.length < max; page++) { const got = await this.json(`${path}${path.includes('?') ? '&' : '?'}per_page=100&page=${page}`, what), list = field ? got[field] : got; if (!Array.isArray(list)) break; out.push(...list); if (list.length < 100) break; }
     return out;
   }
+  /** A gist by its id. A secret one opens for anybody who has its address, so when GitHub keeps it from a key, it is asked for the way any visitor would. */
+  async gist(id, what = 'This gist', signal) { const at = `/gists/${id}`; try { return await this.json(at, what, signal); } catch (e) { if (this.open || (e.status !== 403 && e.status !== 404)) throw e; return new GitHub().json(at, what, signal).catch(() => { throw e; }); } }
   /** Who the token belongs to, and what an older token is allowed to do. */
   async me() { const res = await this.ask('/user', { what: 'Your account' }), u = await res.json(), scopes = res.headers.get('x-oauth-scopes'); return { user: { id: u.id, login: u.login, name: u.name || '', avatar: u.avatar_url || '' }, scopes: (scopes || '').split(/,\s*/).filter(Boolean) }; }
 
@@ -121,7 +124,7 @@ export class GitHub {
 
   /** One file, to show in the Source tab. */
   async text(item, path, signal) {
-    if (item.kind === 'gist') { const g = await this.json(`/gists/${item.id.slice(5)}`, 'This gist', signal), f = g.files?.[path]; if (!f) throw new Trouble('That file is no longer in the gist.', 404); return f.content || ''; }
+    if (item.kind === 'gist') { const g = await this.gist(item.id.slice(5), 'This gist', signal), f = g.files?.[path]; if (!f) throw new Trouble('That file is no longer in the gist.', 404); return f.content || ''; }
     if (!item.meta.private) return new TextDecoder().decode((await this.raw(item.id, item.meta.branch, path, signal)).subarray(0, 2e6));
     const res = await this.ask(`/repos/${item.id}/contents/${part(path)}${item.meta.branch ? `?ref=${encodeURIComponent(item.meta.branch)}` : ''}`, { accept: 'application/vnd.github.raw+json', what: 'This file', signal }); return (await res.text()).slice(0, 2e6);
   }
@@ -149,7 +152,7 @@ export async function discover(gh, login, { extra = [], secretGists = false } = 
   await Promise.all(jobs);
   for (const x of extra.slice(0, 20)) {
     const t = String(x).trim(), g = t.match(GIST), q = t.replace(/^https?:\/\/(www\.)?github\.com\//i, '').replace(/[?#].*$/, '').replace(/\/(tree|blob)\/.*$/, '').replace(/\.git$|\/+$/g, ''); if (!t) continue;
-    try { if (g) addGist(await gh.json(`/gists/${g[1].toLowerCase()}`, 'That gist')); else if (FULL.test(q)) add(await gh.json(`/repos/${q}`, q), true); else if (NAME.test(q)) (await account(gh, q)).forEach(r => add(r, true)); else problems.push(`"${t}" is not an account, an owner/repository name or a gist address.`); } catch (e) { if (e.status === 401 || e.status === 429) throw e; problems.push(e.message); }
+    try { if (g) addGist(await gh.gist(g[1].toLowerCase(), 'That gist')); else if (FULL.test(q)) add(await gh.json(`/repos/${q}`, q), true); else if (NAME.test(q)) (await account(gh, q)).forEach(r => add(r, true)); else problems.push(`"${t}" is not an account, an owner/repository name or a gist address.`); } catch (e) { if (e.status === 401 || e.status === 429) throw e; problems.push(e.message); }
   }
   const late = m => [...m.values()].sort((a, b) => (a.mine !== b.mine ? (a.mine ? -1 : 1) : a.meta.pushed < b.meta.pushed ? 1 : a.meta.pushed > b.meta.pushed ? -1 : a.id < b.id ? -1 : 1)); return { items: [...late(found), ...late(gists)], problems, allowed, chosen };
 }

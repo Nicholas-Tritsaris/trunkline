@@ -43,7 +43,7 @@ export function chooseSources(state, { manage }) {
     const mine = ++turn; if (!quiet) { busy = true; go.disabled = true; fill(note, 'Asking GitHub for the list...'); }
     try {
       const r = await discover(gh, state.session.user.login, { extra, secretGists: !!state.secretGists }); if (mine !== turn) return; items = r.items; allowed = r.allowed; chosen = r.chosen; hint = ''; state.problem = r.problems.join(' '); state.gone = false;
-      if (state.secretGists && !items.some(i => i.kind === 'gist' && i.meta.private)) hint = 'GitHub listed no secret gists. If you have one, paste its address under Add something else.'; else if (!pub && !allowed && chosen) hint = gh.app ? 'None of the repositories you chose on GitHub is private.' : 'This token shows no private repositories. Press Which ones? to change that.';
+      if (state.secretGists && !items.some(i => i.kind === 'gist' && i.meta.private)) hint = 'GitHub did not list any secret gists. Paste the address of one under Add something else to add it.'; else if (!pub && !allowed && chosen) hint = gh.app ? 'None of the repositories you chose on GitHub is private.' : 'This token shows no private repositories. Press Which ones? to change that.';
       for (const i of items) if (!seen.has(i.id)) { seen.add(i.id); if (i.mine && (!i.meta.fork || forks.checked) && (!i.meta.archived || old.checked)) pick.add(i.id); }
     } catch (e) { if (mine !== turn || (quiet && e.status !== 401)) return; state.problem = e.message; if ((state.gone = e.status === 401)) return d.close(); } busy = false; draw(); state.onRate?.(gh.rate);
   }
