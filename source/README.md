@@ -39,6 +39,15 @@ Somebody who has done step 1 in the same browser goes straight to step 2, and th
 
 If the service is down or not switched on, the page shows no button and works with tokens.
 
+## Counting visits
+
+`visits.html` holds the visit counter, Microsoft Clarity, and `visits.json` its project ID. The build puts it on the outer page, `gitthingy.html`, and only there. That page holds nothing but the sealed frame, so Clarity records an empty page and cannot see a token, a name, a repository or any code.
+
+- The sealed page may say that one of five things was done, like "Made a map". The outer page passes on those five phrases and nothing else.
+- It gets no cookies or storage, and is told that cookies were refused. The rules at the top of `gitthingy.html` also keep out the picture its script asks for to set advertising cookies.
+- Never add it to `app.html`, `signed-in.html` or `../login`. A test checks that.
+- The privacy page and the line at the foot of the start page describe it. Change them together. Empty the ID in `visits.json` and the counter and those words are gone.
+
 ## How tokens are kept safe
 
 - The other pages at blocksco.moe.page share an address with this one, and one of them loads a script from another company. So `gitthingy.html` only holds a frame with `sandbox` and **without** `allow-same-origin`. Trunkline then runs in an origin of its own, and no other page can read its memory, its contents or its storage. Never add `allow-same-origin`. Opened outside that frame, `app.html` refuses to start.

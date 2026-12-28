@@ -26,6 +26,8 @@ function leave(note = '') { stopReading(); state.gh = new GitHub(); document.doc
 // Browsers can bring a page back as it was when someone presses Back. Nobody's token or code may come back with it.
 window.addEventListener('pagehide', () => { state.gh = new GitHub(); document.documentElement.style.visibility = 'hidden'; });
 window.addEventListener('pageshow', e => { if (e.persisted) location.reload(); else document.documentElement.style.visibility = ''; });
+/** Tells the page outside that something was done, for the visit counter. It knows five words, and no name or number ever goes with them. */
+const did = what => window.parent.postMessage({ did: what }, '*');
 function show(which) { site$.hidden = which !== 'site'; desk$.hidden = which !== 'desk'; document.body.className = which; if (which === 'desk') { desk.size(); desk.view.fit(false); $('map')?.focus({ preventScroll: true }); } else { site.go('home'); } }
 
 const hooks = {
@@ -56,14 +58,14 @@ const hooks = {
   login() { if (!openLogin()) throw new Error('Your browser did not open the window. Allow pop-ups for this page, then press the button again.'); },
   /** Signs in with a pasted token. The box is emptied by the page before this runs. */
   async signIn(text) {
-    const { token } = readToken(text), gh = new GitHub(token), { user, scopes } = await gh.me(), wide = scopes.filter(s => !['gist', 'read:user', 'user:email', 'read:org'].includes(s)); Object.assign(state, fresh(), { gh, rate: gh.rate }); setSession({ user, how: 'token', fine: gh.fine });
+    const { token } = readToken(text), gh = new GitHub(token), { user, scopes } = await gh.me(), wide = scopes.filter(s => !['gist', 'read:user', 'user:email', 'read:org'].includes(s)); Object.assign(state, fresh(), { gh, rate: gh.rate }); setSession({ user, how: 'token', fine: gh.fine }); did('token');
     if (wide.length) await tell('This token can do more than read', [`GitHub says it can also change things: ${wide.join(', ')}. Trunkline only ever reads, but a read-only token is the safer one to paste anywhere.`, link(tokenPage(), 'Make a read-only token')], 'error');
     await hooks.newMap();
   },
   /** Public work of any account, straight from GitHub, without signing in. */
   async look(name) {
     const login = String(name).trim().replace(/^@|^https?:\/\/(www\.)?github\.com\//i, '').replace(/[/?#].*$/, ''); if (!/^[a-z\d](?:[a-z\d-]{0,38})$/i.test(login)) throw new Error('Type a GitHub account name, such as octocat.');
-    const gh = new GitHub(), u = await gh.json(`/users/${login}`, `The account ${login}`); Object.assign(state, fresh(), { gh, rate: gh.rate }); setSession({ user: { id: u.id, login: u.login, name: u.name || '', avatar: u.avatar_url || '' }, how: 'public' }); await hooks.newMap();
+    const gh = new GitHub(), u = await gh.json(`/users/${login}`, `The account ${login}`); Object.assign(state, fresh(), { gh, rate: gh.rate }); setSession({ user: { id: u.id, login: u.login, name: u.name || '', avatar: u.avatar_url || '' }, how: 'public' }); did('public'); await hooks.newMap();
   },
   openFile() { const f = h('input', { type: 'file', accept: '.json,.trunkline', onchange: async () => { const file = f.files[0]; if (!file) return; try { const j = JSON.parse(await file.text()); if (j.format !== FORMAT || !Array.isArray(j.shards)) throw new Error('This file is not a Trunkline map.'); open(j.shards, j.name || file.name.replace(/\.(json|trunkline)$/, '')); } catch (e) { tell('Open a saved map', e instanceof SyntaxError ? 'This file is not a Trunkline map.' : e.message, 'exclamation'); } } }); f.click(); },
   async saveFile() {
@@ -82,7 +84,7 @@ const ended = () => leave(state.gh.app ? 'over' : 'ended');
 async function run(items) {
   const { gh, session } = state; show('desk'); const r = await makeMap(gh, items, { had: made, log: desk.tabs.log, busy: desk.busy }); if (gh !== state.gh) return; if (r?.rate) state.onRate(r.rate);
   if (r?.ended && !r.shards.length) return ended(); if (!r) { if (!desk.shards.length) show('site'); return; }
-  made.clear(); for (const s of r.shards) made.set(s.id, s); open(r.shards, session.user.login);
+  made.clear(); for (const s of r.shards) made.set(s.id, s); open(r.shards, session.user.login); did('map');
 }
 
 /** The picture on the start page is the real map code drawing the sample. */
@@ -92,7 +94,7 @@ function drawDemo() {
 
 async function start() {
   desk = Desk(desk$, hooks); desk.csv = (cols, rows) => download(new Blob(['\ufeff' + [cols.map(c => c[1]), ...rows.map(r => cols.map(c => r[c[0]]))].map(l => l.map(v => { const s = String(v); return /[",\n]|^[=+@-]/.test(s) ? `"${(/^[=+@-]/.test(s) ? "'" : '') + s.replace(/"/g, '""')}"` : s; }).join(',')).join('\r\n')], { type: 'text/csv' }), `${desk.name}-report.csv`);
-  site = Site(site$, { ...hooks, sample: () => open(sample.shards, sample.name), hasMap: () => !!desk.shards.length, toMap: () => show('desk') });
+  site = Site(site$, { ...hooks, sample: () => { open(sample.shards, sample.name); did('sample'); }, hasMap: () => !!desk.shards.length, toMap: () => show('desk') });
   const note = location.hash.slice(1); if (note) try { history.replaceState(null, '', location.pathname); } catch { }
   setSession(null); show('site'); if (NOTES[note]) tell(...NOTES[note]);
   window.addEventListener('message', e => { if (e.source === window.parent && e.data?.signIn) hear(e.data.signIn); });
@@ -104,7 +106,7 @@ async function hear({ id, tab, ticket, trouble, chosen }) {
   if (chosen) { if (state.gh.app) { got(); if (choosing) choosing.close(true); else state.look?.(true); } return; }
   if (!isOurs(tab)) return; got(); if (trouble) { drop(tab); return site.say(trouble === 'cancelled' ? 'You pressed Cancel on GitHub, so nothing was shared.' : 'GitHub did not finish the sign-in. Press the button to try again.'); }
   try {
-    site.say('Signing in...', false); const gh = new GitHub(await collect(tab, ticket)), { user } = await gh.me(); stopReading(); document.querySelectorAll('.modal').forEach(m => m.remove()); Object.assign(state, fresh(), { gh, rate: gh.rate }); setSession({ user, how: 'github' }); await hooks.newMap();
+    site.say('Signing in...', false); const gh = new GitHub(await collect(tab, ticket)), { user } = await gh.me(); stopReading(); document.querySelectorAll('.modal').forEach(m => m.remove()); Object.assign(state, fresh(), { gh, rate: gh.rate }); setSession({ user, how: 'github' }); did('github'); await hooks.newMap();
   } catch (e) { site.say(e.message); }
 }
 const link = (href, text) => h('p', null, h('a', { href, target: '_blank', rel: 'noopener noreferrer' }, text));

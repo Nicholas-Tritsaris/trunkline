@@ -23,5 +23,5 @@ const frame = document.querySelector('iframe'), line = new BroadcastChannel('tru
 line.onmessage = e => { if (e.data && e.data.id) frame.contentWindow.postMessage({ signIn: e.data }, '*'); };
 addEventListener('message', e => { if (e.source === frame.contentWindow && e.data && typeof e.data.heard === 'string') line.postMessage({ heard: e.data.heard }); });
 </script>
-</body>
+{{VISITS}}</body>
 </html>
