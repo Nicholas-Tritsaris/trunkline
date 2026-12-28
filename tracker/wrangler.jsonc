@@ -15,7 +15,7 @@
     "OWNER_ID": "236722840",
     // Who may open the dashboard: GitHub account numbers, which never change hands, and a name to go with each.
     // The number is on https://api.github.com/users/NAME, beside "id". Taking somebody out here shuts them out at once.
-    "PEOPLE": { "236722840": "Nicholas-Tritsaris" }
+    "PEOPLE": { "236722840": "Nicholas-Tritsaris", "291579793": "vloxsins" }
   },
   "d1_databases": [
     { "binding": "DB", "database_name": "blocksco-visits", "database_id": "e597843a-3f11-4a58-a05f-580c39fd7829" }

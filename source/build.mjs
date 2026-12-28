@@ -33,7 +33,7 @@ const put = (out, files) => { mkdirSync(join(out, 'gitthingy'), { recursive: tru
 export async function build({ out, ...where }) { put(out, await parts(where, JSON.parse(read('version.json')))); cpSync(join(HERE, '../img'), join(out, 'gitthingy/img'), { recursive: true }); }
 
 /** What Cloudflare runs. A change there counts as a new version too. */
-const SERVICES = ['../login/index.js', '../login/seal.js', '../workers/tracker/src/index.js', '../workers/tracker/src/pages.js', '../workers/tracker/src/site.js'];
+const SERVICES = ['../login/index.js', '../login/seal.js', '../workers/tracker/src/index.js', '../workers/tracker/src/pages.js', '../workers/tracker/src/site.js', '../workers/tracker/wrangler.jsonc'];
 /** A build that differs from the last one in anything but its number, what Cloudflare runs included, gets a new random number, never one used before. */
 export function nextVersion(v, of) { if (v.of === of && v.build) return v; const used = new Set(v.used); let build; do build = randomInt(10000, 100000); while (used.has(build)); return { ...v, build, used: [...v.used, build], of }; }
 async function release() {
