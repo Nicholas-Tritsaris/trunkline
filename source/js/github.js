@@ -37,9 +37,9 @@ export class GitHub {
   /** For handing to a background reader. */
   get key() { return this.#token; }
 
-  /** One request to the API. Waits and tries again when GitHub asks for a pause, or when the line drops. */
+  /** One request to the API, and only ever to read: a sign-in may be allowed to change gists, because GitHub has no read-only choice for them, so nothing but reading gets past here. Waits and tries again when GitHub asks for a pause, or when the line drops. */
   async ask(path, { accept = 'application/vnd.github+json', what = 'This request', signal, body } = {}) {
-    if (path[0] !== '/' || path[1] === '/') throw new Error('Bad address'); const headers = { accept }; if (this.#token) headers.authorization = `Bearer ${this.#token}`; if (body) headers['content-type'] = 'application/json';
+    if (path[0] !== '/' || path[1] === '/') throw new Error('Bad address'); if (body && (path !== '/graphql' || !/^{"query":"query\b/.test(body))) throw new Error('Trunkline only reads'); const headers = { accept }; if (this.#token) headers.authorization = `Bearer ${this.#token}`; if (body) headers['content-type'] = 'application/json';
     return this.#go(API + path, { method: body ? 'POST' : 'GET', headers, body, signal, credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store' }, what, !!body);
   }
   async #go(url, init, what, graph = false) {
@@ -140,13 +140,14 @@ const NAME = /^[\w.-]+$/, FULL = /^[\w.-]+\/[\w.-]+$/, GIST = /^(?:https?:\/\/)?
 /**
  * Public work comes from the account's public pages. With a token, GitHub also lists whatever else that token
  * may see. With the GitHub button, private repositories come only from what the person chose on GitHub's own page. `mine` marks what belongs on a map of this account; the rest is listed but not ticked.
+ * Secret gists are listed for anybody who is signed in, as far as GitHub lists them, and never ticked by themselves.
  * `chosen` is how many accounts the person has put Trunkline on at GitHub: 0 means that step was never done, -1 that GitHub did not say.
  */
-export async function discover(gh, login, { extra = [], secretGists = false } = {}) {
+export async function discover(gh, login, { extra = [] } = {}) {
   const found = new Map(), gists = new Map(), problems = [], me = login.toLowerCase(); let allowed = 0, chosen = -1;
   const add = (r, mine) => { if (!r?.full_name || r.disabled) return; const k = r.full_name.toLowerCase(), was = found.get(k); if (!was && r.private) allowed++; found.set(k, { kind: 'repo', id: r.full_name, meta: repoMeta(r), empty: r.size === 0 && !r.pushed_at, maybeEmpty: r.size === 0, mine: !!(was?.mine || mine || k.startsWith(me + '/')) }); }, addGist = (g, mine = true) => { if (g?.id) gists.set(g.id, { kind: 'gist', id: 'gist:' + g.id, meta: gistMeta(g), mine }); };
   const soft = (name, job) => job.catch(e => { if (e.status === 401 || e.status === 429) throw e; problems.push(`${name}: ${e.message}`); return []; });
-  const jobs = [gh.all(`/users/${login}/repos?type=owner&sort=pushed`, 'The repository list').then(l => l.forEach(r => add(r, true))), soft('Gists', gh.all(secretGists && !gh.open ? '/gists' : `/users/${login}/gists`, 'The gist list')).then(l => l.forEach(g => { if (g.public || secretGists) addGist(g); }))];
+  const jobs = [gh.all(`/users/${login}/repos?type=owner&sort=pushed`, 'The repository list').then(l => l.forEach(r => add(r, true))), soft('Gists', myGists(gh, login)).then(l => l.forEach(g => addGist(g, !!g.public)))];
   if (gh.app) jobs.push(soft('Private repositories', gh.all('/user/installations', 'The list of what you chose', { field: 'installations' }).then(l => { chosen = l.length; return l; })).then(l => Promise.all(l.filter(i => !i.suspended_at).map(async i => { for (const r of await soft(i.account?.login || 'Private repositories', gh.all(`/user/installations/${i.id}/repositories`, 'The list of what you chose', { field: 'repositories' }))) add(r, r.private); }))));
   else if (!gh.open) jobs.push(soft('Private repositories', gh.all('/user/repos?sort=pushed', 'The list of what this token may read')).then(l => l.forEach(r => add(r, gh.fine && r.private))));
   await Promise.all(jobs);
@@ -156,6 +157,8 @@ export async function discover(gh, login, { extra = [], secretGists = false } = 
   }
   const late = m => [...m.values()].sort((a, b) => (a.mine !== b.mine ? (a.mine ? -1 : 1) : a.meta.pushed < b.meta.pushed ? 1 : a.meta.pushed > b.meta.pushed ? -1 : a.id < b.id ? -1 : 1)); return { items: [...late(found), ...late(gists)], problems, allowed, chosen };
 }
+/** With a key GitHub's own list of somebody's gists can hold the secret ones. If it is kept from the key, the public list will do. */
+async function myGists(gh, login) { if (!gh.open) try { return await gh.all('/gists', 'The gist list'); } catch (e) { if (e.status !== 404 && e.status !== 403) throw e; } return gh.all(`/users/${login}/gists`, 'The gist list'); }
 /** An organisation's own list also holds the private repositories a token may see in it. */
 async function account(gh, q) { if (!gh.open) try { return await gh.all(`/orgs/${q}/repos?sort=pushed`, `The organisation ${q}`); } catch (e) { if (e.status !== 404 && e.status !== 403) throw e; } return gh.all(`/users/${q}/repos?sort=pushed`, `The account ${q}`); }
 export const parentOf = async (gh, id) => (await gh.json(`/repos/${id}`, id)).parent?.full_name || '';

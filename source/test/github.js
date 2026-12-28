@@ -22,7 +22,7 @@ export function untar(gz) {
  */
 export async function fakeGitHub({ people, repos = [], gists = [], tokens = {}, orgs = [], installs = {} }) {
   const rnd = n => randomBytes(n).toString('hex'), codes = new Map(), making = new Map(), esc = t => String(t).replace(/[<>&"]/g, c => `&#${c.charCodeAt(0)};`);
-  const log = [], state = { apps: [], installs, oauthOnInstall: null, approved: new Set(), cancelWorks: true, log, tokens, repos, gists, graph: 'on', spent: false, slow: 0, treeMax: Infinity, odd: () => false }, blobs = new Map();
+  const log = [], state = { apps: [], installs, oauthOnInstall: null, listsSecret: false, approved: new Set(), cancelWorks: true, log, tokens, repos, gists, graph: 'on', spent: false, slow: 0, treeMax: Infinity, odd: () => false }, blobs = new Map();
   const learn = r => { r.files ||= {}; r.ids = {}; for (const [p, t] of Object.entries(r.files)) { const s = blobId(t); r.ids[p] = s; blobs.set(s, Buffer.from(t)); } }; repos.forEach(learn); state.add = r => { learn(r); repos.push(r); };
   const CORS = { 'access-control-allow-origin': '*', 'access-control-expose-headers': 'ETag, Link, Location, Retry-After, X-RateLimit-Limit, X-RateLimit-Remaining, X-RateLimit-Used, X-RateLimit-Resource, X-RateLimit-Reset, X-OAuth-Scopes, X-Accepted-OAuth-Scopes' };
   /** github.com's own pages, and the three requests an app makes about itself. A person is picked with `as`, or by pressing a link. */
@@ -66,7 +66,7 @@ export async function fakeGitHub({ people, repos = [], gists = [], tokens = {}, 
     if ((m = p.match(/^\/users\/([\w-]+)\/repos$/))) return people.some(y => y.login === m[1]) || orgs.includes(m[1]) ? j(page(repos.filter(r => !r.private && r.id.startsWith(m[1] + '/')).map(meta))) : gone();
     if ((m = p.match(/^\/orgs\/([\w-]+)\/repos$/))) return orgs.includes(m[1]) ? j(page(repos.filter(r => r.id.startsWith(m[1] + '/') && may(r)).map(meta))) : gone();
     if ((m = p.match(/^\/users\/([\w-]+)\/gists$/))) return j(page(gists.filter(x => x.owner === m[1] && !x.secret).map(g)));
-    if (p === '/gists') return me ? j(page(gists.filter(x => x.owner === me.login && (!x.secret || /gist/.test(t.scopes || ''))).map(g))) : j([]);
+    if (p === '/gists') return me ? j(page(gists.filter(x => x.owner === me.login && (!x.secret || /gist/.test(t.scopes || '') || (t.app && state.listsSecret))).map(g))) : j([]);
     if ((m = p.match(/^\/gists\/(\w+)$/))) { const x = gists.find(y => y.id === m[1]); return x ? j(g(x)) : gone(); }
     if (p === '/graphql') {
       if (state.graph === 'off') return q.socket.destroy(); if (!me) return j({ message: 'Requires authentication' }, 401); const { query, variables: v } = JSON.parse(text), r = repos.find(x => x.id === `${v.o}/${v.n}`); if (state.graph === 'busy' && (query.match(/object/g) || []).length > 20) return j({ message: 'Something went wrong' }, 502);

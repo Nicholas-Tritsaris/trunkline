@@ -11,7 +11,7 @@ import { layout } from '../core/layout.js';
 import { LINKS } from '../core/langs.js';
 import { MapView } from './map/view.js';
 
-const FORMAT = 'trunkline-map', fresh = () => ({ pick: null, extra: null, seen: null, secretGists: false, problem: '' });
+const FORMAT = 'trunkline-map', fresh = () => ({ pick: null, extra: null, seen: null, problem: '' });
 // The token lives in `state.gh` and nowhere else: not in the address, not in storage, not on the page. Closing or reloading the page drops it.
 const state = { session: null, rate: null, gh: new GitHub(), ...fresh() }, made = new Map(); let desk = null, site = null, login = null, choosing = null;
 const site$ = $('site'), desk$ = $('desk');
@@ -50,7 +50,7 @@ const hooks = {
   },
   async refresh() {
     if (!desk.shards.length || !state.session) return; const now = new Map(); desk.busy('Refreshing', 'Asking GitHub what changed');
-    try { const r = await discover(state.gh, state.session.user.login, { extra: state.extra || [], secretGists: state.secretGists }); for (const i of r.items) now.set(i.id, i); } catch (e) { desk.busy(); return e.status === 401 ? ended() : tell('Refresh', e.message, 'exclamation'); }
+    try { const r = await discover(state.gh, state.session.user.login, { extra: state.extra || [] }); for (const i of r.items) now.set(i.id, i); } catch (e) { desk.busy(); return e.status === 401 ? ended() : tell('Refresh', e.message, 'exclamation'); }
     desk.busy(); await run(desk.shards.map(s => now.get(s.id) || { kind: s.kind, id: s.id, meta: { ...s.meta, pushed: '' } }));
   },
   async signOut() { const { gh, session } = state; if (session?.how !== 'github') return leave(session?.how === 'token' ? 'out' : ''); stopReading(); document.documentElement.style.visibility = 'hidden'; return leave(await cancel(gh.key) ? 'bye' : 'byebye'); },

@@ -1,6 +1,6 @@
 {
   "name": "1.0 beta",
-  "build": 72044,
+  "build": 25697,
   "used": [
     58961,
     51690,
@@ -13,7 +13,9 @@
     98403,
     80903,
     48753,
-    72044
+    72044,
+    30482,
+    25697
   ],
-  "of": "GMU/7VPJtdi39lBNisaKT8ezcJxAGmorf4HXgxSmoKY="
+  "of": "0LaAjWs+b+YHLb8VUjsf+loVQwIsW4I0poa9ll6DHFc="
 }
