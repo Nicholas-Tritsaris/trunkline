@@ -15,7 +15,7 @@ The button needs one small service, `../login`, which runs on Cloudflare. Everyt
 
 ### The address
 
-The page's address is written once, as `SITE` in `wrangler.jsonc` in the top folder. The build and the login service both read it there. To move the page, change it, build, and push. Then change the homepage in the GitHub App's settings, and the site's address in Clarity, PostHog and Google Analytics. The app's callback addresses are the login service's own and stay.
+The page's address is written once, as `SITE` in `wrangler.jsonc` in the top folder. The build and the login service both read it there. The build passes it on to the visit counter, in `../workers/tracker/src/site.js`. To move the page, change it, build, and push. Then change the homepage in the GitHub App's settings, and the site's address in Clarity, PostHog and Google Analytics. The app's callback addresses are the login service's own and stay.
 
 ### The version number
 
@@ -53,6 +53,10 @@ If the service is down or not switched on, the page shows no button and works wi
 - Google Tag Manager can load other scripts whenever its container is changed at Google. So it runs in `google.html`, an empty hidden frame that cannot reach the outer page, the sealed frame or the sign-in window, and the rules there let it load and send to Google Analytics only. Another kind of tag added in the container will not run. To allow one, add its addresses to `GOOGLE` in `build.mjs` and describe it on the privacy page. Google's advertising features are off.
 - Never add them to `app.html`, `signed-in.html` or `../login`. A test checks that.
 - The privacy page and the line at the foot of the start page describe all three. Change them together. Empty the names in `visits.json` and the counters and those words are gone.
+
+### Trunkline's own counter
+
+`../workers/tracker` is a counter of its own, with a private dashboard, and its README says how it works. It counts only people who press **Accept** on the notice at the foot of the page. `tracker.html` is that notice, on the outer page and only there. `tracker.json` holds the counter's address, and with no address there is no notice.
 
 ## How tokens are kept safe
 

@@ -1,0 +1,27 @@
+{
+  // For Cloudflare. It runs Trunkline's own visit counter and its dashboard, and nothing else.
+  // The GitHub login of Trunkline is another Worker, set up in the top folder's wrangler.jsonc. The two share nothing.
+  "name": "blocksco-tracker",
+  "main": "src/index.js",
+  "compatibility_date": "2025-01-01",
+  "workers_dev": true,
+  // A preview address would be a second way in to the dashboard.
+  "preview_urls": false,
+  // Request logs would hold visitors' addresses, even of people who never pressed Accept. So none are kept.
+  "observability": { "enabled": false },
+  "vars": {
+    // Only a GitHub App made by this account can switch the dashboard's login on.
+    "OWNER": "Nicholas-Tritsaris",
+    "OWNER_ID": "236722840",
+    // Who may open the dashboard: GitHub account numbers, which never change hands, and a name to go with each.
+    // The number is on https://api.github.com/users/NAME, beside "id". Taking somebody out here shuts them out at once.
+    "PEOPLE": { "236722840": "Nicholas-Tritsaris" }
+  },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "blocksco-visits", "database_id": "e597843a-3f11-4a58-a05f-580c39fd7829" }
+  ],
+  "durable_objects": { "bindings": [{ "name": "VAULT", "class_name": "Vault" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Vault"] }],
+  // Every night: visits older than 12 months are deleted, as the privacy page promises.
+  "triggers": { "crons": ["23 16 * * *"] }
+}
