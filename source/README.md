@@ -24,16 +24,18 @@ The corner of the page shows **Version 1.0 beta, build** and a random number. Bo
 
 GitHub finishes a sign-in only for somebody who holds the app's secret, and a page cannot keep one. So `../login/index.js`, a Cloudflare Worker, holds the secret and does that one step.
 
-1. The button opens a small window at the service, which asks for a press on **Continue to GitHub**.
-2. The visitor approves on GitHub. GitHub sends them back to the service with a code.
-3. The service seals the code in a ticket and sends the window to `signed-in.html` here, and nowhere else. That page passes the ticket to the open Trunkline page and closes.
+1. The button opens a small window at the service. It shows the two steps and asks for a press on **Continue to GitHub**.
+2. Step 1 is GitHub's install page, where the visitor chooses repositories. Without it GitHub lists nothing private. Step 2 is GitHub's approval page, which GitHub passes over by itself for anybody who has approved before.
+3. GitHub sends the visitor back to the service with a code. The service seals it in a ticket and sends the window to `signed-in.html` here, and nowhere else. That page passes the ticket to the open Trunkline page and closes.
 4. The Trunkline page swaps the ticket for a read-only key that ends after 8 hours. The ticket only works together with a word that never left that page.
+
+Somebody who has done step 1 in the same browser goes straight to step 2, and the second button in the window does the same for everybody else. What GitHub sends back after step 1, a code included, is never used. It only leads on to step 2, which asks for a code of its own, so that every key is tied to the page that asked for it and always ends after 8 hours.
 
 **Settings.** `wrangler.jsonc` in the top folder tells Cloudflare what to run: a Worker called `blocksco`, on Nicholas-Tritsaris's Cloudflare account, rebuilt on every push to main. It has nothing to do with the Block's Co site, which stays on GitHub Pages. `login.json` holds the service's address for the page. Leave the address empty and the button is gone.
 
-**The GitHub App.** The service's own front page makes it, in one press, and keeps its secret in a private store on Cloudflare. Only the GitHub account in `OWNER_ID` can do that. If the app is ever deleted, open the front page and choose "set it up again".
+**The GitHub App.** The service's own front page makes it, in one press, and keeps its secret in a private store on Cloudflare. Only the GitHub account in `OWNER_ID` can do that. If the app is ever deleted, open the front page and choose "set it up again". Its setting **Request user authorization (OAuth) during installation** makes both steps one press on GitHub. The service works with it on or off. With it on, GitHub returns people to `/back` after step 1, and with it off to the setup address, `/chosen`. The first callback address has to be `/back`.
 
-**What the service keeps.** The app's details and nothing about visitors. One cookie, ten minutes at most, ties the person who comes back from GitHub to the one who left. Request logs are off.
+**What the service keeps.** The app's details and nothing about visitors. One cookie, half an hour at most, ties the person who comes back from GitHub to the one who left. A second, kept for a year, says only that step 1 has been done in that browser. Request logs are off.
 
 If the service is down or not switched on, the page shows no button and works with tokens.
 

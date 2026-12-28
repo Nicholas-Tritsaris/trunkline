@@ -4,19 +4,23 @@
  * GitHub only finishes a sign-in for somebody who holds the app's secret, and a web page cannot keep one. So this
  * service holds the secret and does that single step. It never sees anybody's code, and it keeps nothing about visitors.
  *
- *   1. /in      a small window opens here and the visitor presses Continue to GitHub
- *   2. /back    GitHub sends the visitor back with a code. The code is sealed into a ticket and handed to Trunkline's own
+ *   1. /in      a small window opens here, shows the two steps, and the visitor presses Continue to GitHub
+ *   2. step 1   GitHub's install page, where people choose their repositories. Somebody who has done it before skips it
+ *      step 2   GitHub's approval page. GitHub passes it over by itself for anybody who has approved already, so with the
+ *               app's setting "Request user authorization (OAuth) during installation" on, both steps are one press.
+ *               Without that setting they are two. Both work, and neither needs a change here
+ *   3. /back    GitHub sends the visitor back with a code. The code is sealed into a ticket and handed to Trunkline's own
  *               address, never to any other
- *   3. /token   the Trunkline page swaps the ticket for a read-only key that ends after 8 hours. Only the page that started
+ *   4. /token   the Trunkline page swaps the ticket for a read-only key that ends after 8 hours. Only the page that started
  *               the sign-in can do it, because only that page knows the word whose fingerprint is sealed in the ticket
- *   4. /out     signing out cancels the key at GitHub
+ *   5. /out     signing out cancels the key at GitHub
  *
  * The front page, /, is for the owner: it makes the GitHub App in one press and puts its secret straight into the vault.
  */
 import { DurableObject } from 'cloudflare:workers';
 import { keyFrom, random, same, seal, sha256, unseal } from './seal.js';
 
-const WEB = 'https://github.com', API = 'https://api.github.com', GOING = '__Host-trunkline-go', SETUP = '__Host-trunkline-setup';
+const WEB = 'https://github.com', API = 'https://api.github.com', GOING = '__Host-trunkline-go', CHOSE = '__Host-trunkline-chose', SETUP = '__Host-trunkline-setup';
 
 /* ---------- the vault: the GitHub App's own details, and nothing else ---------- */
 export class Vault extends DurableObject {
@@ -37,16 +41,17 @@ const SAFE = { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff',
 const esc = t => String(t).replace(/[<>&"']/g, c => `&#${c.charCodeAt(0)};`);
 const cookie = (name, value, seconds) => `${name}=${value}; Path=/; Max-Age=${seconds}; HttpOnly; Secure; SameSite=Lax`;
 const cookieOf = (req, name) => { for (const part of (req.headers.get('cookie') || '').split(/;\s*/)) if (part.startsWith(name + '=')) return part.slice(name.length + 1); return ''; };
-const goTo = (to, set = '') => new Response(null, { status: 303, headers: { ...SAFE, 'referrer-policy': 'no-referrer', location: to, ...(set ? { 'set-cookie': set } : {}) } });
+const goTo = (to, ...set) => { const h = new Headers({ ...SAFE, 'referrer-policy': 'no-referrer', location: to }); for (const c of set) if (c) h.append('set-cookie', c); return new Response(null, { status: 303, headers: h }); };
 /** For the Trunkline page. It runs in a sealed frame, which has no address of its own to name here, and no cookie is ever read for these. */
 const json = (value, status = 200) => new Response(JSON.stringify(value), { status, headers: { ...SAFE, 'content-type': 'application/json; charset=utf-8', 'access-control-allow-origin': '*' } });
-const LOOK = 'html,body{margin:0}body{min-height:100vh;box-sizing:border-box;padding:28px 14px;font:13px/1.55 Tahoma,Verdana,sans-serif;color:#1c2227;background:#d6dce0}main{max-width:470px;margin:0 auto;border:1px solid #8e979f;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.25)}header{display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:4px solid #e9b93a;background:#1c6e40;color:#fff}header b{font:bold 20px "Trebuchet MS",Tahoma,sans-serif}section{padding:6px 18px 16px}h1{margin:12px 0 6px;font:bold 17px "Trebuchet MS",Tahoma,sans-serif;color:#176b3b}ol{padding-left:22px}li{margin:7px 0}button{width:100%;min-height:36px;margin:8px 0;border:1px solid #1f4c7c;border-radius:4px;color:#fff;font:bold 14px Tahoma,Verdana,sans-serif;text-shadow:0 -1px 0 rgba(0,20,50,.55);background:linear-gradient(#93c0ea,#5a97d3 48%,#3277bd 50%,#5da0dd);cursor:pointer}button:hover{background:linear-gradient(#a8cff2,#6ba6df 48%,#3c84cc 50%,#70b1ea)}a{color:#1f55a0}.small{color:#5b656e;font-size:12px}.bad{padding:7px 10px;border:1px solid #c98a8a;background:#fbecec}.good{padding:7px 10px;border:1px solid #8bb795;background:#eaf5ec}code{display:block;margin:8px 0;padding:8px;border:1px solid #8b959d;background:#f6f8f9;font:13px Consolas,monospace;word-break:break-all;user-select:all}';
+const LOOK = 'html,body{margin:0}body{min-height:100vh;box-sizing:border-box;padding:28px 14px;font:13px/1.55 Tahoma,Verdana,sans-serif;color:#1c2227;background:#d6dce0}main{max-width:470px;margin:0 auto;border:1px solid #8e979f;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.25)}header{display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:4px solid #e9b93a;background:#1c6e40;color:#fff}header b{font:bold 20px "Trebuchet MS",Tahoma,sans-serif}section{padding:6px 18px 16px}h1{margin:12px 0 6px;font:bold 17px "Trebuchet MS",Tahoma,sans-serif;color:#176b3b}ol{padding-left:22px}li{margin:7px 0}button{width:100%;min-height:36px;margin:8px 0;border:1px solid #1f4c7c;border-radius:4px;color:#fff;font:bold 14px Tahoma,Verdana,sans-serif;text-shadow:0 -1px 0 rgba(0,20,50,.55);background:linear-gradient(#93c0ea,#5a97d3 48%,#3277bd 50%,#5da0dd);cursor:pointer}button:hover{background:linear-gradient(#a8cff2,#6ba6df 48%,#3c84cc 50%,#70b1ea)}a{color:#1f55a0}.small{color:#5b656e;font-size:12px}.bad{padding:7px 10px;border:1px solid #c98a8a;background:#fbecec}.good{padding:7px 10px;border:1px solid #8bb795;background:#eaf5ec}code{display:block;margin:8px 0;padding:8px;border:1px solid #8b959d;background:#f6f8f9;font:13px Consolas,monospace;word-break:break-all;user-select:all}'
+  + '.way{counter-reset:s;margin:12px 0 14px;padding:0;border:1px solid #b9c1c8;background:#f6f8f9;list-style:none}.way li{counter-increment:s;position:relative;margin:0;padding:10px 12px 11px 48px}.way li+li{border-top:1px solid #d9dfe3}.way li:before{content:counter(s);position:absolute;top:12px;left:13px;width:22px;height:22px;border:1px solid #a87d12;border-radius:3px;background:#e9b93a;color:#1c2227;font:bold 14px/22px "Trebuchet MS",Tahoma,sans-serif;text-align:center}.way .done:before{content:"\\2713";border-color:#12502d;background:#1c6e40;color:#fff}.way strong{display:block;font-size:14px}button.plain{min-height:32px;margin-top:0;border-color:#8e979f;color:#1c2227;font-weight:normal;font-size:13px;text-shadow:none;background:linear-gradient(#fff,#e6eaed 60%,#d9dfe3)}button.plain:hover{background:linear-gradient(#fff,#f0f3f5 60%,#e3e8eb)}';
 function page(env, title, body, { status = 200, forms = "'none'", set = '' } = {}) {
   const site = new URL(env.SITE), h = new Headers({ ...SAFE, 'content-type': 'text/html; charset=utf-8', 'content-security-policy': `default-src 'none'; style-src 'unsafe-inline'; img-src ${site.origin}${site.pathname}/img/; form-action ${forms}; frame-ancestors 'none'; base-uri 'none'` }); if (set) h.append('set-cookie', set);
   return new Response(`<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>${esc(title)}</title><link rel="icon" href="${esc(env.SITE)}/img/logo.svg" type="image/svg+xml"><style>${LOOK}</style></head><body><main><header><img src="${esc(env.SITE)}/img/logo.svg" width="36" height="36" alt=""><b>Trunkline</b></header><section>${body}</section></main></body></html>`, { status, headers: h });
 }
 /** The one way out for a finished sign-in: Trunkline's own page. The part after # is not sent to any server. */
-const home = (env, values, set) => goTo(`${env.SITE}/signed-in.html#${new URLSearchParams(values)}`, set);
+const home = (env, values, ...set) => goTo(`${env.SITE}/signed-in.html#${new URLSearchParams(values)}`, ...set);
 const say = (env, title, text, status = 400) => page(env, title, `<h1>${esc(title)}</h1><p>${esc(text)}</p>`, { status });
 
 /** A press on one of this service's own buttons. A form on another site carries that site's name here. */
@@ -65,7 +70,7 @@ async function cancel(app, token) {
 /** The form GitHub shows when the app is made, filled in: it may read code and nothing else. */
 const manifest = (env, me, name) => ({
   name, url: `${env.SITE}.html`, description: 'Draws every repository and gist you choose as one road map. It can read them and nothing else.', public: true,
-  redirect_url: `${me}/created`, callback_urls: [`${me}/back`], setup_url: `${me}/chosen`, setup_on_update: true, request_oauth_on_install: false,
+  redirect_url: `${me}/created`, callback_urls: [`${me}/back`], request_oauth_on_install: true,
   hook_attributes: { url: `${me}/none`, active: false }, default_events: [], default_permissions: { contents: 'read', metadata: 'read' },
 });
 async function claim(code) {
@@ -93,21 +98,37 @@ async function created(req, url, env) {
 
 /* ---------- signing in ---------- */
 const PRINT = /^[\w-]{43}$/, TAB = /^[\w-]{16,64}$/;
-async function start(url, env) {
-  const c = url.searchParams.get('c') || '', n = url.searchParams.get('n') || ''; if (!PRINT.test(c) || !TAB.test(n)) return goTo(`${env.SITE}.html`); if (!(await appOf(env))) return say(env, 'Not switched on yet', 'The GitHub login is not ready. A pasted token works in the meantime.', 503);
-  return page(env, 'Sign in to Trunkline', `<h1>Sign in to Trunkline</h1><p>GitHub opens next. Trunkline can read your public work, and private repositories only after you choose them. It cannot change anything.</p><form method="post" action="/go"><input type="hidden" name="c" value="${c}"><input type="hidden" name="n" value="${n}"><button autofocus>Continue to GitHub</button></form><p class="small">This signs in the Trunkline page at ${esc(new URL(env.SITE).host)}. If you did not press Sign in with GitHub there, close this window.</p>`, { forms: `'self' ${WEB} ${new URL(env.SITE).origin}` });
+async function start(req, url, env) {
+  const c = url.searchParams.get('c') || '', n = url.searchParams.get('n') || '', before = cookieOf(req, CHOSE) === '1'; if (!PRINT.test(c) || !TAB.test(n)) return goTo(`${env.SITE}.html`); if (!(await appOf(env))) return say(env, 'Not switched on yet', 'The GitHub login is not ready. A pasted token works in the meantime.', 503);
+  // Somebody who has the app already sees its settings on GitHub instead of an Install button, and GitHub does not send them on from there.
+  const again = !before && (await unseal(key, 'going', cookieOf(req, GOING)))?.step === 1, steps = before ? '<li class="done"><strong>Choose your repositories</strong>Done before in this browser. Trunkline has a button to change them.</li><li><strong>Authorize Trunkline</strong>GitHub lets you straight in if you have approved it before.</li>'
+    : '<li><strong>Choose your repositories</strong>GitHub asks which ones Trunkline may read. Pick <b>All repositories</b>, or only some, then press the green button.</li><li><strong>Authorize Trunkline</strong>That signs you in. Trunkline can read what you chose and cannot change anything.</li>';
+  return page(env, 'Sign in to Trunkline', `<h1>Sign in to Trunkline</h1><form method="post" action="/go"><input type="hidden" name="c" value="${c}"><input type="hidden" name="n" value="${n}"><ol class="way">${steps}</ol>${again ? '<p class="good">Did GitHub show Trunkline Map as installed already? Then step 1 is done. Press the second button.</p>' : ''}<button name="step" value="${before ? 2 : 1}" autofocus>Continue to GitHub</button>${before ? '' : '<button name="step" value="2" class="plain">I did step 1 before, go to step 2</button>'}</form><p class="small">This signs in the Trunkline page at ${esc(new URL(env.SITE).host)}. If you did not press Sign in with GitHub there, close this window.</p>`, { forms: `'self' ${WEB} ${new URL(env.SITE).origin}` });
 }
 async function go(req, url, env) {
   const f = new URLSearchParams((await req.text()).slice(0, 1000)), c = f.get('c') || '', n = f.get('n') || '', app = await appOf(env); if (!ours(req, url) || !PRINT.test(c) || !TAB.test(n) || !app) return say(env, 'That did not work', 'Close this window and press Sign in with GitHub again.', 403);
-  // offline_access makes the key end by itself after 8 hours, however the app is set up. GitHub Apps have no other scopes.
-  const state = random(); return goTo(`${WEB}/login/oauth/authorize?${new URLSearchParams({ client_id: app.clientId, redirect_uri: `${url.origin}/back`, state, code_challenge: c, code_challenge_method: 'S256', scope: 'offline_access' })}`, cookie(GOING, await seal(key, 'going', { state, c, n }, 600), 600));
+  if (f.get('step') !== '1') return authorize(app, url, { c, n }, remember());
+  const state = random(); return goTo(`${WEB}/apps/${app.slug}/installations/new?${new URLSearchParams({ state })}`, cookie(GOING, await seal(key, 'going', { state, c, n, step: 1 }, 1800), 1800));
 }
+/** Says only that step 1 has been done in this browser, so that the next sign-in can leave it out. */
+const remember = () => cookie(CHOSE, '1', 31536000);
+/** Step 2. offline_access makes the key end by itself after 8 hours, however the app is set up. GitHub Apps have no other scopes. */
+async function authorize(app, url, { c, n }, ...set) {
+  const state = random(); return goTo(`${WEB}/login/oauth/authorize?${new URLSearchParams({ client_id: app.clientId, redirect_uri: `${url.origin}/back`, state, code_challenge: c, code_challenge_method: 'S256', scope: 'offline_access' })}`, cookie(GOING, await seal(key, 'going', { state, c, n, step: 2 }, 600), 600), ...set);
+}
+/**
+ * The way back from GitHub, for both steps. After step 1 it is /chosen or /back, depending on the app's settings.
+ * What GitHub sends after step 1 is never trusted or used: it only leads on to step 2 in the browser that began step 1.
+ */
 async function back(req, url, env) {
-  const app = await appOf(env), q = url.searchParams, going = app && await unseal(key, 'going', cookieOf(req, GOING)), done = cookie(GOING, '', 0);
+  const app = await appOf(env), q = url.searchParams, state = q.get('state'), going = app && await unseal(key, 'going', cookieOf(req, GOING)), mine = !!going && await same(going.state, state), done = cookie(GOING, '', 0);
   // The state must match the one this same browser was given a moment ago, when somebody pressed Continue in it.
-  if (!going || !(await same(going.state, q.get('state')))) return say(env, 'That sign-in has run out', 'Close this window and press Sign in with GitHub again.');
-  if (q.get('error') || !/^[\w-]{8,200}$/.test(q.get('code') || '')) return home(env, { n: going.n, e: q.get('error') === 'access_denied' ? 'cancelled' : 'failed' }, done);
-  return home(env, { n: going.n, t: await seal(key, 'ticket', { code: q.get('code'), c: going.c }, 300) }, done);
+  if (mine && q.get('error')) return home(env, { n: going.n, e: q.get('error') === 'access_denied' ? 'cancelled' : 'failed' }, done);
+  if (mine && going.step === 2) return home(env, /^[\w-]{8,200}$/.test(q.get('code') || '') ? { n: going.n, t: await seal(key, 'ticket', { code: q.get('code'), c: going.c }, 300) } : { n: going.n, e: 'failed' }, done);
+  if (!mine && url.pathname === '/back' && !q.has('setup_action') && !q.has('installation_id')) return say(env, 'That sign-in has run out', 'Close this window and press Sign in with GitHub again.');
+  // An organisation's member can only ask its owner, so then nothing has been chosen yet.
+  const asked = q.get('setup_action') === 'request', set = asked ? '' : remember(); if (going?.step === 1 && (mine || !state)) return authorize(app, url, going, set);
+  return home(env, { chosen: asked ? 'asked' : 'yes' }, set);
 }
 
 /* ---------- requests from the Trunkline page ---------- */
@@ -125,8 +146,7 @@ export default {
     try {
       if (url.protocol !== 'https:') return Response.redirect(`https://${url.host}/`, 308);
       if (is('GET', '/status')) return await status(env); if (is('POST', '/token')) return await token(req, url, env); if (is('POST', '/out')) return await out(req, env);
-      if (is('GET', '/in')) return await start(url, env); if (is('POST', '/go')) return await go(req, url, env); if (is('GET', '/back')) return await back(req, url, env);
-      if (is('GET', '/chosen')) return home(env, { chosen: url.searchParams.get('setup_action') === 'request' ? 'asked' : 'yes' });
+      if (is('GET', '/in')) return await start(req, url, env); if (is('POST', '/go')) return await go(req, url, env); if (is('GET', '/back') || is('GET', '/chosen')) return await back(req, url, env);
       if (is('GET', '/')) return await front(url, env); if (is('GET', '/setup')) return goTo('/'); if (is('GET', '/created')) return await created(req, url, env);
       return say(env, 'Nothing here', 'Trunkline is at blocksco.moe.page/gitthingy.html.', 404);
     } catch (e) {
