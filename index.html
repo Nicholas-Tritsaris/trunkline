@@ -6,7 +6,7 @@
      The other pages at this address share its storage and could look into this page. Trunkline takes people's
      GitHub tokens, so it runs in a sealed frame: "sandbox" without allow-same-origin puts it in an origin of its
      own that no other page can read. Never add allow-same-origin here. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; frame-src https://blocksco.moe.page/gitthingy/app.html; script-src 'sha256-N771DGwLXKNJNZECUvQYLeGpe2b9VbbXbOjqqTA4O0g=' 'sha256-DyHoJ5ZXOUcjjdjEmTOJCi2P09cKhqeRT/mfhHsZlC0=' https://www.clarity.ms https://scripts.clarity.ms https://eu-assets.i.posthog.com/static/array.js; connect-src https://*.clarity.ms https://eu.i.posthog.com; style-src 'sha256-8K3ptYrJ1pcvseuTzkU68IvtGB9FEWOwuqoZEy9riHQ='; img-src https://blocksco.moe.page/gitthingy/img/; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; frame-src https://blocksco.moe.page/gitthingy/app.html https://blocksco.moe.page/gitthingy/google.html; script-src 'sha256-N771DGwLXKNJNZECUvQYLeGpe2b9VbbXbOjqqTA4O0g=' 'sha256-JdILO0z8CP6m7cstd34lAGMJDdV+9r820FLeI9jcKMA=' https://www.clarity.ms https://scripts.clarity.ms https://eu-assets.i.posthog.com/static/array.js; connect-src https://*.clarity.ms https://eu.i.posthog.com; style-src 'sha256-8K3ptYrJ1pcvseuTzkU68IvtGB9FEWOwuqoZEy9riHQ='; img-src https://blocksco.moe.page/gitthingy/img/; base-uri 'none'; form-action 'none'">
 <title>Trunkline: your whole GitHub account on one map</title>
 <meta name="description" content="One road map of every repository, folder, file and link in a GitHub account. Runs in your browser and keeps nothing.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -16,7 +16,7 @@
 </head>
 <body>
 <noscript><p>Trunkline draws its map with JavaScript. Switch JavaScript on for this page to use it.</p></noscript>
-<iframe title="Trunkline" src="gitthingy/app.html?v=48753" sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads" allow="clipboard-write *" referrerpolicy="no-referrer"></iframe>
+<iframe title="Trunkline" src="gitthingy/app.html?v=72044" sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads" allow="clipboard-write *" referrerpolicy="no-referrer"></iframe>
 <script>
 // The sealed page cannot hear the sign-in window by itself, so this passes its message in, and the answer back out.
 const frame = document.querySelector('iframe'), line = new BroadcastChannel('trunkline sign-in');
@@ -24,9 +24,9 @@ line.onmessage = e => { if (e.data && e.data.id) frame.contentWindow.postMessage
 addEventListener('message', e => { if (e.source === frame.contentWindow && e.data && typeof e.data.heard === 'string') line.postMessage({ heard: e.data.heard }); });
 </script>
 <script>
-// Microsoft Clarity and PostHog count visits. They run out here, where there is nothing to see but the sealed frame: no token, name,
-// repository or line of code ever reaches this page. Never add them to app.html, to signed-in.html or to the login service.
-// Neither runs for somebody whose browser asks sites not to track them.
+// Microsoft Clarity, PostHog and Google count visits. They run out here, where there is nothing to see but the sealed frame: no token,
+// name, repository or line of code ever reaches this page. Never add them to app.html, to signed-in.html or to the login service.
+// None runs for somebody whose browser asks sites not to track them.
 if (!navigator.globalPrivacyControl && navigator.doNotTrack !== '1') {
     // They get no cookies and no storage, so they cannot recognise anybody, and those of the Block's Co site are left alone. The rules at
     // the top of this page also keep out the picture Clarity asks for, which sets advertising cookies, and every PostHog script but the first.
@@ -57,9 +57,13 @@ if (!navigator.globalPrivacyControl && navigator.doNotTrack !== '1') {
         disable_surveys: true, advanced_disable_flags: true, disable_external_dependency_loading: true,
     });
 
+    // Google Tag Manager can load other scripts at any time, so it does not run on this page at all. It gets an empty frame of its own (google.html).
+    const google = document.createElement('iframe'); google.hidden = true; google.title = 'Visit count'; google.setAttribute('sandbox', 'allow-scripts'); google.referrerPolicy = 'no-referrer';
+    google.src = 'gitthingy/google.html?v=72044#' + new URLSearchParams({ page: location.href, from: document.referrer }); document.body.append(google);
+
     // The sealed page may say that one of these five things was done. Nothing else gets through, so nothing private can.
     const DONE = { github: 'Signed in with GitHub', token: 'Signed in with a token', public: 'Looked up a public account', map: 'Made a map', sample: 'Opened the sample map' };
-    addEventListener('message', e => { if (e.source === frame.contentWindow && e.data && Object.hasOwn(DONE, e.data.did)) { clarity('event', DONE[e.data.did]); posthog.capture(DONE[e.data.did]); } });
+    addEventListener('message', e => { if (e.source === frame.contentWindow && e.data && Object.hasOwn(DONE, e.data.did)) { clarity('event', DONE[e.data.did]); posthog.capture(DONE[e.data.did]); google.contentWindow.postMessage(DONE[e.data.did], '*'); } });
 }
 </script>
 </body>

@@ -41,13 +41,14 @@ If the service is down or not switched on, the page shows no button and works wi
 
 ## Counting visits
 
-`visits.html` holds the two visit counters, Microsoft Clarity and PostHog, and `visits.json` their names for this page. PostHog's key, the one that starts with `phc_`, is made to be public. The build puts them on the outer page, `gitthingy.html`, and only there. That page holds nothing but the sealed frame, so Clarity records an empty page and neither can see a token, a name, a repository or any code.
+`visits.html` holds the visit counters, Microsoft Clarity, PostHog and Google Tag Manager, and `visits.json` their names for this page. These names are made to be public. The build puts them on the outer page, `gitthingy.html`, and only there. That page holds nothing but the sealed frame, so Clarity records an empty page and none of them can see a token, a name, a repository or any code.
 
 - The sealed page may say that one of five things was done, like "Made a map". The outer page passes on those five phrases and nothing else.
 - They get no cookies or storage, and do not run at all for a browser that asks not to be tracked. The page's address is cut down to its `utm_` words before they start, and the page somebody came from to its site.
 - PostHog's recording, clicks, heatmaps, errors and surveys are off in the code, and the rules at the top of `gitthingy.html` keep out the scripts they need. Switching them on at PostHog changes nothing here.
+- Google Tag Manager can load other scripts whenever its container is changed at Google. So it runs in `google.html`, an empty hidden frame that cannot reach the outer page, the sealed frame or the sign-in window, and the rules there let it load and send to Google Analytics only. Another kind of tag added in the container will not run. To allow one, add its addresses to `GOOGLE` in `build.mjs` and describe it on the privacy page. Google's advertising features are off.
 - Never add them to `app.html`, `signed-in.html` or `../login`. A test checks that.
-- The privacy page and the line at the foot of the start page describe both. Change them together. Empty both names in `visits.json` and the counters and those words are gone.
+- The privacy page and the line at the foot of the start page describe all three. Change them together. Empty the names in `visits.json` and the counters and those words are gone.
 
 ## How tokens are kept safe
 

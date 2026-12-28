@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- Made by gitthingy/source/build.mjs. Change the source, not this file.
+     Google Tag Manager can be told to load other scripts at any time, from its own site, with nothing changing here. So it gets this
+     empty, hidden page, which gitthingy.html puts in a frame of its own, beside the sealed frame that Trunkline runs in. The frame has
+     sandbox="allow-scripts" and nothing more: it cannot look into or change the page around it or the frame beside it, open or show a
+     window, read cookies or storage, or take anybody to another page. Never add to that list, and never put this in another page. -->
+<meta http-equiv="Content-Security-Policy" content="{{RULES}}">
+<title>Trunkline: your whole GitHub account on one map</title>
+</head>
+<body>
+<script>
+// Only in its frame. Opened by itself, this page would share the address, the cookies and the storage of the Block's Co site.
+if (window.origin === 'null' && parent !== window) {
+    const told = new URLSearchParams(location.hash.slice(1));
+    for (const [on, name] of [[document, 'cookie'], [window, 'sessionStorage'], [window, 'localStorage']]) Object.defineProperty(on, name, { get: () => '', set: () => { } });
+    Object.defineProperty(document, 'referrer', { get: () => told.get('from') || '' });
+
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag('consent', 'default', { ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied' });
+    gtag('set', { page_location: told.get('page') || '', page_referrer: told.get('from') || '', allow_google_signals: false, allow_ad_personalization_signals: false });
+    gtag('js', new Date());
+    const tag = document.createElement('script'); tag.async = true; tag.src = 'https://www.googletagmanager.com/gtm.js?id={{GOOGLE}}'; document.head.append(tag);
+
+    // The page around this one passes on five phrases, like "Made a map". Google wants them as made_a_map.
+    addEventListener('message', e => { if (e.source === parent && typeof e.data === 'string') gtag('event', e.data.toLowerCase().replaceAll(' ', '_')); });
+}
+</script>
+</body>
+</html>

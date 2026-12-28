@@ -1,7 +1,7 @@
 <script>
-// Microsoft Clarity and PostHog count visits. They run out here, where there is nothing to see but the sealed frame: no token, name,
-// repository or line of code ever reaches this page. Never add them to app.html, to signed-in.html or to the login service.
-// Neither runs for somebody whose browser asks sites not to track them.
+// Microsoft Clarity, PostHog and Google count visits. They run out here, where there is nothing to see but the sealed frame: no token,
+// name, repository or line of code ever reaches this page. Never add them to app.html, to signed-in.html or to the login service.
+// None runs for somebody whose browser asks sites not to track them.
 if (!navigator.globalPrivacyControl && navigator.doNotTrack !== '1') {
     // They get no cookies and no storage, so they cannot recognise anybody, and those of the Block's Co site are left alone. The rules at
     // the top of this page also keep out the picture Clarity asks for, which sets advertising cookies, and every PostHog script but the first.
@@ -32,8 +32,12 @@ if (!navigator.globalPrivacyControl && navigator.doNotTrack !== '1') {
         disable_surveys: true, advanced_disable_flags: true, disable_external_dependency_loading: true,
     });
 
+    // Google Tag Manager can load other scripts at any time, so it does not run on this page at all. It gets an empty frame of its own (google.html).
+    const google = document.createElement('iframe'); google.hidden = true; google.title = 'Visit count'; google.setAttribute('sandbox', 'allow-scripts'); google.referrerPolicy = 'no-referrer';
+    google.src = 'gitthingy/google.html?v={{BUILD}}#' + new URLSearchParams({ page: location.href, from: document.referrer }); document.body.append(google);
+
     // The sealed page may say that one of these five things was done. Nothing else gets through, so nothing private can.
     const DONE = { github: 'Signed in with GitHub', token: 'Signed in with a token', public: 'Looked up a public account', map: 'Made a map', sample: 'Opened the sample map' };
-    addEventListener('message', e => { if (e.source === frame.contentWindow && e.data && Object.hasOwn(DONE, e.data.did)) { clarity('event', DONE[e.data.did]); posthog.capture(DONE[e.data.did]); } });
+    addEventListener('message', e => { if (e.source === frame.contentWindow && e.data && Object.hasOwn(DONE, e.data.did)) { clarity('event', DONE[e.data.did]); posthog.capture(DONE[e.data.did]); google.contentWindow.postMessage(DONE[e.data.did], '*'); } });
 }
 </script>
