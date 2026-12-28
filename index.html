@@ -6,9 +6,9 @@
      The other pages at this address share its storage and could look into this page. Trunkline takes people's
      GitHub tokens, so it runs in a sealed frame: "sandbox" without allow-same-origin puts it in an origin of its
      own that no other page can read. Never add allow-same-origin here. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; frame-src https://blocksco.moe.page/gitthingy/app.html https://blocksco.moe.page/gitthingy/google.html; script-src 'sha256-N771DGwLXKNJNZECUvQYLeGpe2b9VbbXbOjqqTA4O0g=' 'sha256-fDPelZnqs/z5xraibL2TxHKOzYztFguJCnFaMyvjG/w=' https://www.clarity.ms https://scripts.clarity.ms https://eu-assets.i.posthog.com/static/array.js; connect-src https://*.clarity.ms https://eu.i.posthog.com; style-src 'sha256-8K3ptYrJ1pcvseuTzkU68IvtGB9FEWOwuqoZEy9riHQ='; img-src https://blocksco.moe.page/gitthingy/img/; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; frame-src https://blocksco.moe.page/gitthingy/app.html https://blocksco.moe.page/gitthingy/google.html; script-src 'sha256-N771DGwLXKNJNZECUvQYLeGpe2b9VbbXbOjqqTA4O0g=' 'sha256-EN/dCkI3MqsUkSJRw6pdlS6IgqPbJI2X82yO4VVMJls=' 'sha256-F+Uv00ZMMYvcWU8R97Q3xteDDWxuzjJTYk1X/O66pnE=' https://www.clarity.ms https://scripts.clarity.ms https://eu-assets.i.posthog.com/static/array.js; connect-src https://*.clarity.ms https://eu.i.posthog.com https://blocksco-tracker.nicholas-tritsaris13.workers.dev; style-src 'sha256-8K3ptYrJ1pcvseuTzkU68IvtGB9FEWOwuqoZEy9riHQ='; img-src https://blocksco.moe.page/gitthingy/img/; base-uri 'none'; form-action 'none'">
 <title>Trunkline: your whole GitHub account on one map</title>
-<meta name="description" content="One road map of every repository, folder, file and link in a GitHub account. Runs in your browser and keeps nothing.">
+<meta name="description" content="One road map of every repository, folder, file and link in a GitHub account. Runs in your browser and keeps none of your code.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#1c6e40">
 <link rel="icon" href="gitthingy/img/logo.svg" type="image/svg+xml">
@@ -16,7 +16,7 @@
 </head>
 <body>
 <noscript><p>Trunkline draws its map with JavaScript. Switch JavaScript on for this page to use it.</p></noscript>
-<iframe title="Trunkline" src="gitthingy/app.html?v=96819" sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads" allow="clipboard-write *" referrerpolicy="no-referrer"></iframe>
+<iframe title="Trunkline" src="gitthingy/app.html?v=43222" sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads" allow="clipboard-write *" referrerpolicy="no-referrer"></iframe>
 <script>
 // The sealed page cannot hear the sign-in window by itself, so this passes its message in, and the answer back out.
 const frame = document.querySelector('iframe'), line = new BroadcastChannel('trunkline sign-in');
@@ -59,12 +59,45 @@ if (!navigator.globalPrivacyControl && navigator.doNotTrack !== '1') {
 
     // Google Tag Manager can load other scripts at any time, so it does not run on this page at all. It gets an empty frame of its own (google.html).
     const google = document.createElement('iframe'); google.hidden = true; google.title = 'Visit count'; google.setAttribute('sandbox', 'allow-scripts'); google.referrerPolicy = 'no-referrer';
-    google.src = 'gitthingy/google.html?v=96819#' + new URLSearchParams({ page: location.href, from: document.referrer }); document.body.append(google);
+    google.src = 'gitthingy/google.html?v=43222#' + new URLSearchParams({ page: location.href, from: document.referrer }); document.body.append(google);
 
     // The sealed page may say that one of these five things was done. Nothing else gets through, so nothing private can.
     const DONE = { github: 'Signed in with GitHub', token: 'Signed in with a token', public: 'Looked up a public account', map: 'Made a map', sample: 'Opened the sample map' };
     addEventListener('message', e => { if (e.source === frame.contentWindow && e.data && Object.hasOwn(DONE, e.data.did)) { clarity('event', DONE[e.data.did]); posthog.capture(DONE[e.data.did]); google.contentWindow.postMessage(DONE[e.data.did], '*'); } });
 }
+</script>
+<script>
+// Trunkline's own visit counter (workers/tracker), and the notice that asks first. Like the other counters it runs out here and never
+// in app.html. It sends nothing unless somebody pressed Accept, and does not even ask a browser that asks sites not to track it.
+(() => {
+    if (navigator.globalPrivacyControl === true || navigator.doNotTrack === '1' || window.doNotTrack === '1') return;
+    // The script above hides this page's cookies and most of its referrer from the other counters. These read and write the real ones.
+    const get = name => Reflect.get(Document.prototype, name, document), keep = answer => { Reflect.set(Document.prototype, 'cookie', 'trunkline_consent=' + answer + '; path=/; SameSite=Lax; Secure; max-age=31536000', document); };
+
+    /** The path of this page without anything after ? or #, the site somebody came from without the page on it, and the device. */
+    function count() {
+        try {
+            const q = new URLSearchParams({ page: location.pathname }), add = (name, value) => { if (value) q.set(name, value); };
+            add('screen', window.screen && screen.width + 'x' + screen.height); add('tz', window.Intl && Intl.DateTimeFormat().resolvedOptions().timeZone); add('lang', navigator.language);
+            const from = /^https?:\/\/[^/?#]+/.exec(get('referrer')); add('referer', from && from[0] + '/');
+            fetch('https://blocksco-tracker.nicholas-tritsaris13.workers.dev/log?' + q, { method: 'GET', mode: 'no-cors', credentials: 'omit', keepalive: true }).catch(() => { });
+        } catch { }
+    }
+
+    function notice() {
+        const make = (tag, text, look) => { const el = document.createElement(tag); el.textContent = text; Object.assign(el.style, look); return el; }, push = { minWidth: '104px', padding: '7px 16px', border: '1px solid #2563eb', borderRadius: '3px', font: 'bold 13px Tahoma,Verdana,sans-serif', cursor: 'pointer' };
+        const bar = make('div', '', { position: 'fixed', left: '0', right: '0', bottom: '0', boxSizing: 'border-box', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: '8px 18px', padding: '10px 14px', borderTop: '1px solid #8e979f', background: 'linear-gradient(#fff,#e6eaed)', color: '#1c2227' }), words = make('p', 'With your OK, this page logs your internet address, the page opened, the site you came from and basic device details to count visits. Decline stops this count, not the other counters described under ', { flex: '1 1 300px', maxWidth: '700px', margin: '0', padding: '0' });
+        const more = make('button', 'Privacy', { padding: '0', border: '0', background: 'none', color: '#1f55a0', font: 'inherit', textDecoration: 'underline', cursor: 'pointer' }), no = make('button', 'Decline', { ...push, background: 'transparent', color: '#1c2227' }), yes = make('button', 'Accept', { ...push, background: '#2563eb', color: '#fff' }), both = make('div', '', { display: 'flex', gap: '10px' });
+        bar.setAttribute('role', 'region'); bar.setAttribute('aria-label', 'Visit counter'); words.append(more, '.'); both.append(no, yes); bar.append(words, both); document.body.append(bar);
+        // Trunkline keeps the rest of the window, so the notice covers nothing.
+        const fit = () => { frame.style.height = 'calc(100% - ' + bar.offsetHeight + 'px)'; }, done = answer => { keep(answer); removeEventListener('resize', fit); bar.remove(); frame.style.height = ''; }; fit(); addEventListener('resize', fit);
+        no.onclick = () => done('declined'); yes.onclick = () => { done('granted'); count(); };
+        // The privacy page is inside the sealed frame. This word opens it there, and the frame listens to no other from here.
+        let ready = false; const show = () => frame.contentWindow.postMessage({ show: 'privacy' }, '*'); frame.addEventListener('load', () => { ready = true; }, { once: true }); more.onclick = () => { show(); if (!ready) frame.addEventListener('load', show, { once: true }); };
+    }
+
+    try { const said = /(?:^|;\s*)trunkline_consent=([^;]*)/.exec(get('cookie')); if (!said) notice(); else if (said[1] === 'granted') count(); } catch { }
+})();
 </script>
 </body>
 </html>

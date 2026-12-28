@@ -1,0 +1,33 @@
+<script>
+// Trunkline's own visit counter (workers/tracker), and the notice that asks first. Like the other counters it runs out here and never
+// in app.html. It sends nothing unless somebody pressed Accept, and does not even ask a browser that asks sites not to track it.
+(() => {
+    if (navigator.globalPrivacyControl === true || navigator.doNotTrack === '1' || window.doNotTrack === '1') return;
+    // The script above hides this page's cookies and most of its referrer from the other counters. These read and write the real ones.
+    const get = name => Reflect.get(Document.prototype, name, document), keep = answer => { Reflect.set(Document.prototype, 'cookie', 'trunkline_consent=' + answer + '; path=/; SameSite=Lax; Secure; max-age=31536000', document); };
+
+    /** The path of this page without anything after ? or #, the site somebody came from without the page on it, and the device. */
+    function count() {
+        try {
+            const q = new URLSearchParams({ page: location.pathname }), add = (name, value) => { if (value) q.set(name, value); };
+            add('screen', window.screen && screen.width + 'x' + screen.height); add('tz', window.Intl && Intl.DateTimeFormat().resolvedOptions().timeZone); add('lang', navigator.language);
+            const from = /^https?:\/\/[^/?#]+/.exec(get('referrer')); add('referer', from && from[0] + '/');
+            fetch('{{ADDRESS}}/log?' + q, { method: 'GET', mode: 'no-cors', credentials: 'omit', keepalive: true }).catch(() => { });
+        } catch { }
+    }
+
+    function notice() {
+        const make = (tag, text, look) => { const el = document.createElement(tag); el.textContent = text; Object.assign(el.style, look); return el; }, push = { minWidth: '104px', padding: '7px 16px', border: '1px solid #2563eb', borderRadius: '3px', font: 'bold 13px Tahoma,Verdana,sans-serif', cursor: 'pointer' };
+        const bar = make('div', '', { position: 'fixed', left: '0', right: '0', bottom: '0', boxSizing: 'border-box', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: '8px 18px', padding: '10px 14px', borderTop: '1px solid #8e979f', background: 'linear-gradient(#fff,#e6eaed)', color: '#1c2227' }), words = make('p', 'With your OK, this page logs your internet address, the page opened, the site you came from and basic device details to count visits. Decline stops this count{{OTHERS}}', { flex: '1 1 300px', maxWidth: '700px', margin: '0', padding: '0' });
+        const more = make('button', 'Privacy', { padding: '0', border: '0', background: 'none', color: '#1f55a0', font: 'inherit', textDecoration: 'underline', cursor: 'pointer' }), no = make('button', 'Decline', { ...push, background: 'transparent', color: '#1c2227' }), yes = make('button', 'Accept', { ...push, background: '#2563eb', color: '#fff' }), both = make('div', '', { display: 'flex', gap: '10px' });
+        bar.setAttribute('role', 'region'); bar.setAttribute('aria-label', 'Visit counter'); words.append(more, '.'); both.append(no, yes); bar.append(words, both); document.body.append(bar);
+        // Trunkline keeps the rest of the window, so the notice covers nothing.
+        const fit = () => { frame.style.height = 'calc(100% - ' + bar.offsetHeight + 'px)'; }, done = answer => { keep(answer); removeEventListener('resize', fit); bar.remove(); frame.style.height = ''; }; fit(); addEventListener('resize', fit);
+        no.onclick = () => done('declined'); yes.onclick = () => { done('granted'); count(); };
+        // The privacy page is inside the sealed frame. This word opens it there, and the frame listens to no other from here.
+        let ready = false; const show = () => frame.contentWindow.postMessage({ show: 'privacy' }, '*'); frame.addEventListener('load', () => { ready = true; }, { once: true }); more.onclick = () => { show(); if (!ready) frame.addEventListener('load', show, { once: true }); };
+    }
+
+    try { const said = /(?:^|;\s*)trunkline_consent=([^;]*)/.exec(get('cookie')); if (!said) notice(); else if (said[1] === 'granted') count(); } catch { }
+})();
+</script>
