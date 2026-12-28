@@ -41,12 +41,13 @@ If the service is down or not switched on, the page shows no button and works wi
 
 ## Counting visits
 
-`visits.html` holds the visit counter, Microsoft Clarity, and `visits.json` its project ID. The build puts it on the outer page, `gitthingy.html`, and only there. That page holds nothing but the sealed frame, so Clarity records an empty page and cannot see a token, a name, a repository or any code.
+`visits.html` holds the two visit counters, Microsoft Clarity and PostHog, and `visits.json` their names for this page. PostHog's key, the one that starts with `phc_`, is made to be public. The build puts them on the outer page, `gitthingy.html`, and only there. That page holds nothing but the sealed frame, so Clarity records an empty page and neither can see a token, a name, a repository or any code.
 
 - The sealed page may say that one of five things was done, like "Made a map". The outer page passes on those five phrases and nothing else.
-- It gets no cookies or storage, and is told that cookies were refused. The rules at the top of `gitthingy.html` also keep out the picture its script asks for to set advertising cookies.
-- Never add it to `app.html`, `signed-in.html` or `../login`. A test checks that.
-- The privacy page and the line at the foot of the start page describe it. Change them together. Empty the ID in `visits.json` and the counter and those words are gone.
+- They get no cookies or storage, and do not run at all for a browser that asks not to be tracked. The page's address is cut down to its `utm_` words before they start, and the page somebody came from to its site.
+- PostHog's recording, clicks, heatmaps, errors and surveys are off in the code, and the rules at the top of `gitthingy.html` keep out the scripts they need. Switching them on at PostHog changes nothing here.
+- Never add them to `app.html`, `signed-in.html` or `../login`. A test checks that.
+- The privacy page and the line at the foot of the start page describe both. Change them together. Empty both names in `visits.json` and the counters and those words are gone.
 
 ## How tokens are kept safe
 
