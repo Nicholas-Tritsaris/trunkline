@@ -96,6 +96,7 @@ One token covers one owner. For an organisation's private repositories, make a t
 | Find box, `Ctrl+F` | Files, folders, packages and symbols. `sym:login`, `repo:site type:css` and `path:src/app` narrow it down |
 | Trace, `T` | Follow links one to five steps out or in |
 | Route, `R` | The shortest chain of links between two things, across repositories |
+| Test drive, `D` | Drive past every project |
 | File menu | Save and reopen a map, save a picture, export GraphML for Gephi or yEd |
 
 It reads JavaScript, TypeScript, Vue, Svelte, Astro, HTML, CSS and Sass, Python, Lua and Luau, Java, Kotlin, C#, C and C++, Go, Rust, Ruby, PHP, Swift, Dart, shell, Markdown, JSON and YAML, plus package lists for npm, PyPI, Cargo, Go, Composer, RubyGems, NuGet, pub, Wally and GitHub Actions. Every other file still gets its place on the map.
@@ -120,11 +121,20 @@ All three are meant for modest use. A page that gets busy needs servers of its o
 - `navigator/route.js` has the sums and the words, `style.js` how the roads look by day and by night, `parts.js` the signs and dials, `privacy.js` what people are told, and `main.js` puts it together.
 - `../app/maplibre/` is [MapLibre GL JS](https://maplibre.org) 6.23.1 as published (BSD licence), without the source map lines. To update it, copy `maplibre-gl.mjs`, `maplibre-gl-worker.mjs` and `maplibre-gl.css` from the `dist` folder of the npm package. `../app/fonts/` is [Overpass](https://github.com/RedHatOfficial/Overpass), the typeface of road signs (SIL Open Font License).
 
+## The test drive
+
+Test drive turns the open map into a place to drive through. Every island gets a ring road, and bridges join the rings so that every project can be reached, with a bridge for each real link where there is room. Buildings are files, coloured by type and as tall as they are long. It is drawn from the map that is already open. It asks nobody for anything, and a test checks that.
+
+- **What the boards say** comes from the project: its description on GitHub, or else the opening of its README, its package list or its start page (`core/about.js`). Nothing is guessed. A project that says nothing gets a board that says so. A saved map leaves the README's words out, because the page promises that it holds names and links only.
+- **`js/drive/`**: `roads.js` lays the roads and finds the way, `world.js` gathers what stands near the car, `gl.js` draws it with plain WebGL, `signs.js` paints the signs and `facts.js` says what is on them, `dash.js` paints the inside of the car, `nav.js` is the satnav, `card.js` the paper card, `car.js` moves the car and the traffic, `sound.js` makes the sounds, and `sim.js` joins them and takes the keys, the wheel and the pedals.
+- **On a slow machine** it lowers the sharpness, then the distance, then the mirror (`LEVELS` in `sim.js`). Without WebGL the car drives over the map seen from above. For people who ask for less movement nothing sways, and self-drive goes from stop to stop without driving.
+- It is a picture of the code and has nothing to do with real roads.
+
 ## What is where
 
 - `shell.html` and `app.html` are the outer page and the sealed one. `build.mjs` puts everything together.
 - `core/` finds the links: `scan.js` reads one file, `analyse.js` resolves links inside one repository, `unify.js` joins all repositories into one graph, `layout.js` places it.
-- `js/github.js` is everything said to GitHub. `js/login.js` is the page's side of the GitHub button, `signed-in.html` is where its small window ends, and `../login/` is the service on Cloudflare. `js/reader.js` runs in the background and reads one repository at a time. `js/map/` draws the map on a canvas, and the rest of `js/` holds the panels, menus and dialogs. `css/trunkline.css` holds the whole look.
+- `js/github.js` is everything said to GitHub. `js/login.js` is the page's side of the GitHub button, `signed-in.html` is where its small window ends, and `../login/` is the service on Cloudflare. `js/reader.js` runs in the background and reads one repository at a time. `js/map/` draws the map on a canvas, `js/drive/` is the test drive, and the rest of `js/` holds the panels, menus and dialogs. `css/trunkline.css` holds the whole look.
 - `../app/img/` has the pictures. `data/sample.json` is the map on the start page, made by `tools/make-sample.mjs`.
 - `test/github.js` stands in for GitHub, and `test/service.js` runs the login service in Cloudflare's own runtime, so the tests need no account at either.
 

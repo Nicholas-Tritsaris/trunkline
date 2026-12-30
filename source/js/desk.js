@@ -6,6 +6,7 @@ import { LINKS, TYPES, TYPE_IDS } from '../core/langs.js';
 import { MapView, focusOf } from './map/view.js';
 import { PAPERS } from './map/papers.js';
 import { Contents, Legend, Details, Tabs, iconOf, kindOf, labelOf, webAddress } from './panels.js';
+import { canDrive, testDrive } from './drive/sim.js';
 
 export function Desk(root, hooks) {
   const app = { G: null, L: null, sel: -1, name: 'Untitled map', shards: [], hist: [], at: -1, texts: null };
@@ -29,7 +30,7 @@ export function Desk(root, hooks) {
     Edit: () => [['Find...', 'find', 'Ctrl+F', () => find.focus()], ['Copy path', 'page_copy', 'Ctrl+C', () => copyPath(), has()], null, ['Clear selection', '', 'Esc', () => app.clear(), has() || !!view.focus]],
     View: () => [['Zoom in', 'zoom_in', '+', () => view.zoomBy(1.6, undefined, undefined, true)], ['Zoom out', 'zoom_out', '-', () => view.zoomBy(1 / 1.6, undefined, undefined, true)], ['Whole map', 'arrow_out', 'Home', () => view.fit()], ['Zoom to selection', 'zoom', 'Enter', () => app.zoomTo(app.sel), has()], null, ...Object.values(PAPERS).map(p => [p.name, mark(set.paper === p.id, true), '', () => app.paper(p.id)]), null, ['Labels', mark(view.labels), 'L', () => app.labels()], null, ['Contents and legend', mark(set.show.left), '', () => app.togglePanel('left')], ['Details and locator', mark(set.show.right), '', () => app.togglePanel('right')], ['Source, links and log', mark(set.show.bottom), '', () => app.togglePanel('bottom')]],
     Map: () => [['Back', 'arrow_left', 'Alt+Left', () => app.step(-1), app.at > 0], ['Forward', 'arrow_right', 'Alt+Right', () => app.step(1), app.at < app.hist.length - 1], null, ['Show all repositories', 'database', '', () => app.showAll(true), view.off.size > 0], ['Show only this repository', 'database_lightning', '', () => app.showOnly(), has() && app.G.kind[app.sel] !== KIND.PACKAGE], null, ['Open on GitHub', 'world_go', '', () => openWeb(), has() && !!webAddress(app, app.sel)]],
-    Tools: () => [['Trace what this uses', 'chart_organisation', 'T', () => app.trace(app.sel, 'out'), has()], ['Trace what uses this', 'chart_organisation', 'Shift+T', () => app.trace(app.sel, 'in'), has()], ['Find a route from here...', 'connect', 'R', () => app.startRoute(), has()], null, ['Account report...', 'report', '', () => hooks.report(), !!app.G], ['Choose private repositories...', 'key', '', () => hooks.manage(), hooks.signedIn()]],
+    Tools: () => [['Trace what this uses', 'chart_organisation', 'T', () => app.trace(app.sel, 'out'), has()], ['Trace what uses this', 'chart_organisation', 'Shift+T', () => app.trace(app.sel, 'in'), has()], ['Find a route from here...', 'connect', 'R', () => app.startRoute(), has()], ['Take it for a test drive', 'map', 'D', () => app.drive(), !!app.G], null, ['Account report...', 'report', '', () => hooks.report(), !!app.G], ['Choose private repositories...', 'key', '', () => hooks.manage(), hooks.signedIn()]],
     Help: () => [['User guide', 'help', 'F1', () => hooks.guide()], ['Keyboard shortcuts', 'keyboard', '', () => hooks.keys()], ['Privacy', 'lock', '', () => hooks.privacy()], null, ['About Trunkline', 'information', '', () => hooks.about()]],
   };
   let openMenu = null; const heads = {};
@@ -96,9 +97,15 @@ export function Desk(root, hooks) {
     if (!app.G) return; const [lo, hi] = view.limits(), t = Math.log(view.cam.k / lo) / Math.log(hi / lo); thumb.style.top = `${Math.round((1 - t) * TRACK)}px`; track.setAttribute('aria-valuenow', String(Math.round(t * 100))); fill(cells.scale, `Zoom ${view.cam.k < 0.1 ? (view.cam.k * 100).toFixed(1) : Math.round(view.cam.k * 100)}%`); frameMini(); placeBalloon();
   }
 
+  /* ---------- the test drive ---------- */
+  let ride = null; app.drive = () => {
+    if (ride) return; if (!canDrive(app)) { say(app.G?.repos.length ? 'Everything on this map is hidden, so there is nowhere to drive.' : 'Open a map first, then take it for a drive.'); return; } closeMenu(); tip.hidden = true; root.inert = true;
+    try { ride = testDrive(app, (i, was) => { ride = null; root.inert = false; (was?.isConnected && was !== document.body ? was : canvas).focus({ preventScroll: true }); if (i >= 0) app.select(i, { show: true }); else say('Back on the map'); }); } catch (e) { root.inert = false; document.querySelector('.drive')?.remove(); say(`The test drive could not start: ${e.message}`); }
+  };
+
   /* ---------- opening a map ---------- */
   app.open = (shards, name) => {
-    const t0 = performance.now(); app.shards = shards; app.name = name; app.sel = -1; app.hist = []; app.at = -1; app.path = null;
+    ride?.end(); const t0 = performance.now(); app.shards = shards; app.name = name; app.sel = -1; app.hist = []; app.at = -1; app.path = null;
     app.G = unify(shards); const t1 = performance.now(); app.L = layout(app.G); const t2 = performance.now(); view.paper = PAPERS[set.paper] || PAPERS.atlas; view.labels = set.labels; view.links = LINKS.map(() => true); view.types = TYPE_IDS.map(() => true); size(); view.setGraph(app.G, app.L);
     contents.reset(); legend.draw(); details.draw(); tabs.forget(); tabs.setLinks(crossLinks(), 'Links between repositories. Select something to see its own links.'); tabs.setFind([], 'Type in the Find box above. Try a name, sym:login for a function or class, repo:site or type:css.'); find.value = ''; hideBalloon(); drawMini(); idle(); buttons(); document.title = `${name} - Trunkline`;
     let files = 0; for (const R of app.G.repos) files += R.shard.files.length; fill(cells.nodes, `${n(files)} files, ${n(app.G.M)} links`); say('Ready'); tabs.log(`Opened ${name}: ${plural(app.G.repos.length, 'item')}, ${plural(files, 'file')}, ${plural(app.G.M, 'link')}. Joined in ${Math.round(t1 - t0)} ms, laid out in ${Math.round(t2 - t1)} ms.`, 'ok');
@@ -147,11 +154,11 @@ export function Desk(root, hooks) {
 
   /* ---------- keys ---------- */
   document.addEventListener('keydown', e => {
-    if (root.hidden || document.querySelector('.modal')) return; const typing = /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName) && e.target.type !== 'checkbox', mod = e.ctrlKey || e.metaKey, K = e.key.toLowerCase();
+    if (root.hidden || document.querySelector('.modal, .drive')) return; const typing = /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName) && e.target.type !== 'checkbox', mod = e.ctrlKey || e.metaKey, K = e.key.toLowerCase();
     if (mod && K === 'f') { e.preventDefault(); find.focus(); find.select(); } else if (mod && K === 'm' && hooks.canMake()) { e.preventDefault(); hooks.newMap(); } else if (mod && K === 'o') { e.preventDefault(); hooks.openFile(); } else if (mod && K === 's') { e.preventDefault(); if (app.G) hooks.saveFile(); } else if (e.key === 'F1') { e.preventDefault(); hooks.guide(); }
     else if (e.key === 'Escape') { if (openMenu) closeMenu(); else app.clear(); } else if (e.altKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); app.step(e.key === 'ArrowLeft' ? -1 : 1); }
     else if (typing || mod || e.altKey || !app.G) { if (mod && K === 'c' && !typing && !String(getSelection?.() || '') && has()) copyPath(); return; }
-    else if (e.key === '/') { e.preventDefault(); find.focus(); } else if (e.key === '+' || e.key === '=') view.zoomBy(1.6, undefined, undefined, true); else if (e.key === '-') view.zoomBy(1 / 1.6, undefined, undefined, true); else if (e.key === 'Home') { e.preventDefault(); view.fit(); } else if (K === 'l') app.labels(); else if (K === 't' && has()) app.trace(app.sel, e.shiftKey ? 'in' : 'out'); else if (K === 'r' && has()) app.startRoute();
+    else if (e.key === '/') { e.preventDefault(); find.focus(); } else if (e.key === '+' || e.key === '=') view.zoomBy(1.6, undefined, undefined, true); else if (e.key === '-') view.zoomBy(1 / 1.6, undefined, undefined, true); else if (e.key === 'Home') { e.preventDefault(); view.fit(); } else if (K === 'l') app.labels(); else if (K === 't' && has()) app.trace(app.sel, e.shiftKey ? 'in' : 'out'); else if (K === 'r' && has()) app.startRoute(); else if (K === 'd') app.drive();
     else if (e.target === canvas) { const p = { ArrowLeft: [1, 0], ArrowRight: [-1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key]; if (p) { e.preventDefault(); view.panBy(p[0] * 110, p[1] * 110, true); } else if (e.key === 'Enter' && has()) app.zoomTo(app.sel); }
   });
 
