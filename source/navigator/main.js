@@ -8,7 +8,7 @@
  */
 import * as maplibre from './maplibre/maplibre-gl.mjs';
 import { h, fill, $, VERSION } from '../js/dom.js';
-import { ahead, apart, far, farWords, goesTo, isNight, lasts, makeRoute, number, onRoute, placeOf, pointAt, pointOf, road, towards, turnBetween, usesMiles, words } from './route.js';
+import { ahead, apart, drivesLeft, far, farWords, goesTo, isNight, lasts, makeRoute, number, onRoute, placeOf, pointAt, pointOf, road, towards, turnBetween, usesMiles, words } from './route.js';
 import { driven, pictures, roadStyle } from './style.js';
 import { car, compass, drums, icon, laneSigns, pin, speedometer, stepSign } from './parts.js';
 import { roadPrivacy } from './privacy.js';
@@ -31,10 +31,10 @@ async function ask(url, who) {
   if (res.status === 429) throw new Trouble(`The ${who} is busy. Wait a minute and try again.`);
   const j = await res.json().catch(() => null); if (!j) throw new Trouble(`The ${who} is not working right now. Try again later.`); return j;
 }
-/** Places by name, near what the map shows first. The service gets the middle of the map to about 10 kilometres, never the position itself. */
-async function search(text) {
+/** Places by name. Those near the place at the other end of the trip come first, or near what the map shows. The service gets that to about 10 kilometres, and never the position itself. */
+async function search(text, near) {
   const own = pointOf(text); if (own) return [own];
-  const q = new URLSearchParams({ q: text, limit: '6', lang: 'en' }), c = map?.getCenter(); if (c && map.getZoom() > 7) { q.set('lat', c.lat.toFixed(1)); q.set('lon', c.lng.toFixed(1)); q.set('zoom', '9'); }
+  const q = new URLSearchParams({ q: text, limit: '6', lang: 'en' }), c = near ? { lng: near[0], lat: near[1] } : map?.getZoom() > 7 ? map.getCenter() : null; if (c) { q.set('lat', c.lat.toFixed(1)); q.set('lon', c.lng.toFixed(1)); q.set('zoom', '9'); }
   const j = await ask(`${SERVICES.search}/api?${q}`, 'place search'); return (j.features || []).filter(f => f.geometry?.type === 'Point').map(placeOf);
 }
 /** Directions. The people who run the service ask for no more than one request a second. */
@@ -45,7 +45,7 @@ async function directions(from, to, way = null) {
   if (way !== null && j.code !== 'Ok') return directions(from, to);
   if (j.code === 'NoRoute') throw new Trouble('There is no road between those two places.'); if (j.code === 'NoSegment') throw new Trouble('One of those places is too far from any road.');
   if (j.code !== 'Ok' || !j.routes?.length) throw new Trouble('The directions service could not find a way. Try another place nearby.');
-  return makeRoute(j.routes[0]);
+  return makeRoute(j.routes[0], drivesLeft(trip.to?.country || trip.from?.country, Intl.DateTimeFormat().resolvedOptions().timeZone));
 }
 
 /* ---------- the map ---------- */
@@ -179,7 +179,7 @@ const board = open => { document.body.classList.toggle('board-open', open); if (
 async function resolve(which) {
   const field = $(which), text = field.value.trim(); if (which === 'from' && !text) { const f = await findMe(true, true); return { name: 'My position', where: '', p: f.p, mine: true }; }
   if (!text) throw new Trouble('Type where you want to go first.'); if (trip[which] && trip[which].name === text) return trip[which];
-  lcd('Looking', text); const all = await search(text); if (!all.length) throw new Trouble(`No place called "${text}" was found. Check the spelling, or add the town.`);
+  lcd('Looking', text); const other = trip[which === 'to' ? 'from' : 'to'], all = await search(text, other && !other.mine ? other.p : null); if (!all.length) throw new Trouble(`No place called "${text}" was found. Check the spelling, or add the town.`);
   if (all.length === 1) return choose(which, all[0]); return new Promise(done => offer(which, all, done));
 }
 function choose(which, place) { trip[which] = place; $(which).value = place.name; $('found').hidden = true; return place; }
@@ -195,7 +195,9 @@ async function plan() {
     const to = await resolve('to'); if (!to || own !== turn) return; const from = await resolve('from'); if (!from || own !== turn) return; Object.assign(trip, { from, to });
     lcd('Finding the way', `to ${to.name}`); const route = await directions(from.p, to.p); if (own !== turn) return;
     useRoute(route); phase('plan'); setPin('to', to.p); setPin('from', from.mine ? null : from.p); follow = false; paintDriven(); whole(); sumUp(); board(false);
-    const end = route.line[route.line.length - 1], gap = apart(end, to.p); if (gap > 250) { $('trouble').textContent = `The road ends about ${farWords(gap, miles)} from ${to.name}.`; $('trouble').hidden = false; }
+    // A place can be far from any road, or right above a tunnel, and the nearest road is not always the right one. So it says where the route really starts and ends.
+    const line = route.line, say = (does, s, p, place) => { const gap = apart(p, place.p), r = road(s); return gap > 100 ? `The route ${does}${r ? ` on ${r},` : ''} about ${farWords(gap, miles)} from ${place.mine ? 'you' : place.name}.` : ''; };
+    const note = [say('starts', route.steps[0], line[0], from), say('ends', route.steps[route.steps.length - 1], line[line.length - 1], to)].filter(Boolean).join(' '); $('trouble').textContent = note; $('trouble').hidden = !note;
   } catch (e) { if (own === turn) { trouble(e instanceof Trouble ? e.message : 'That did not work. Try again.'); if (!(e instanceof Trouble)) console.error(e); board(true); } } finally { if (own === turn) $('plan').disabled = false; }
 }
 /** The whole route on the glass, with room for the pins. */

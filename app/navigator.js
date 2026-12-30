@@ -1,6 +1,6 @@
 import * as maplibre from "./maplibre/maplibre-gl.mjs";
 const $dom = (() => {
-const VERSION = typeof "Version 1.0 beta, build 54937" === 'undefined' ? '' : "Version 1.0 beta, build 54937";
+const VERSION = typeof "Version 1.0 beta, build 14440" === 'undefined' ? '' : "Version 1.0 beta, build 14440";
 function h(tag, attrs, ...kids) {
   const e = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs || {})) {
@@ -58,7 +58,14 @@ function towards([x1, y1], [x2, y2]) {
 }
 const turnBetween = (from, to) => ((to - from) % 360 + 540) % 360 - 180;
 const isQuiet = (type, side) => type === 'depart' || (/^(new name|continue|notification)$/.test(type) && (!side || side === 'straight'));
-function makeRoute(answer) {
+const LEFT = 'AG AI AU BB BD BM BN BS BT BW CC CK CX CY DM FJ FK GB GD GG GY HK ID IE IM IN JE JM JP KE KI KN KY LC LK LS MO MS MT MU MV MW MY MZ NA NF NP NR NU NZ PG PK PN SB SC SG SH SR SZ TC TH TK TL TO TT TV TZ UG VC VG VI WS ZA ZM ZW'.split(' ');
+const LEFT_ZONES = /^(Australia|Europe\/(London|Dublin|Malta|Guernsey|Jersey|Isle_of_Man)|Asia\/(Tokyo|Kolkata|Calcutta|Singapore|Bangkok|Jakarta|Hong_Kong|Macau|Kuala_Lumpur|Brunei|Colombo|Karachi|Dhaka|Kathmandu|Katmandu|Nicosia)|Pacific\/(Auckland|Fiji|Port_Moresby)|Africa\/(Johannesburg|Nairobi|Harare|Maputo|Lusaka|Kampala|Dar_es_Salaam|Windhoek|Gaborone|Blantyre)|America\/(Jamaica|Nassau|Barbados|Port_of_Spain)|Indian\/Mauritius)(\/|$)/;
+const drivesLeft = (country, zone) => (country ? LEFT.includes(country.toUpperCase()) : LEFT_ZONES.test(zone || ''));
+function clockwise(s) {
+  if (!/^(roundabout|rotary)$/.test(s.maneuver.type)) return null; const c = s.geometry.coordinates; let sum = 0;
+  for (let i = 2; i < c.length; i++) sum += turnBetween(towards(c[i - 2], c[i - 1]), towards(c[i - 1], c[i])); return Math.abs(sum) < 25 ? null : sum > 0;
+}
+function makeRoute(answer, left = false) {
   const line = [], at = [], steps = [];
   for (const leg of answer.legs) for (const s of leg.steps) {
     const m = s.maneuver;
@@ -73,7 +80,7 @@ function makeRoute(answer) {
     }
     steps.push({
       type: m.type, side: m.modifier || '', exit: m.exit || 0, place: m.location, before: m.bearing_before, after: m.bearing_after,
-      name: s.name || '', ref: s.ref || '', to: s.destinations || '', exits: s.exits || '', left: s.driving_side === 'left', length: s.distance, time: s.duration,
+      name: s.name || '', ref: s.ref || '', to: s.destinations || '', exits: s.exits || '', left: clockwise(s) ?? (left || s.driving_side === 'left'), length: s.distance, time: s.duration,
       lanes: s.intersections?.[0]?.lanes || [], quiet: isQuiet(m.type, m.modifier),
     });
   }
@@ -143,7 +150,7 @@ const usesMiles = language => /-(US|GB|LR|MM)\b/i.test(language || '');
 function placeOf({ properties: p, geometry }) {
   const street = [p.housenumber, p.street].filter(Boolean).join(' '), name = p.name || street || p.city || p.county || p.state || p.country || 'Unnamed place';
   const where = [p.name ? street : '', p.district !== p.city ? p.district : '', p.city, p.state, p.country].filter((x, i, all) => x && x !== name && all.indexOf(x) === i);
-  return { name, where: where.join(', '), p: geometry.coordinates.slice(0, 2) };
+  return { name, where: where.join(', '), p: geometry.coordinates.slice(0, 2), ...(p.countrycode ? { country: p.countrycode } : {}) };
 }
 function pointOf(text) {
   const m = /^\s*(-?\d{1,2}(?:\.\d+)?)\s*[,\s]\s*(-?\d{1,3}(?:\.\d+)?)\s*$/.exec(text); if (!m) return null;
@@ -154,7 +161,7 @@ function isNight([x, y], when = new Date()) {
   const up = Math.asin(Math.sin(tilt) * Math.sin(l)), across = Math.atan2(Math.cos(tilt) * Math.sin(l), Math.cos(l)), hour = ((18.697374558 + 24.06570982441908 * d) * 15 + x) * RAD - across;
   return Math.asin(Math.sin(y * RAD) * Math.sin(up) + Math.cos(y * RAD) * Math.cos(up) * Math.cos(hour)) / RAD < -2;
 }
-return { apart, towards, turnBetween, makeRoute, pointAt, onRoute, ahead, nth, number, road, goesTo, words, far, farWords, lasts, usesMiles, placeOf, pointOf, isNight };
+return { apart, towards, turnBetween, drivesLeft, makeRoute, pointAt, onRoute, ahead, nth, number, road, goesTo, words, far, farWords, lasts, usesMiles, placeOf, pointOf, isNight };
 })();
 const $style = (() => {
 const DAY = {
@@ -263,6 +270,7 @@ function stepSign(step) {
   const right = !/left/.test(step.side), side = kids => right ? kids : mirror(kids); let kids;
   switch (step.type) {
     case 'arrive': kids = flag(); break;
+    case 'depart': kids = shape('straight', 9.5, 14.5); break;   // the service's side here is where the road lies, not a turn
     case 'roundabout': case 'rotary': case 'exit roundabout': case 'exit rotary': case 'roundabout turn': kids = roundabout(step); break;
     case 'fork': kids = side([faint('M24 60V42Q24 34 18 28L11 20'), ...arrow('M24 60V42Q24 36 29 31L41 20', [41, 20], 46, 9, 14)]); break;
     case 'on ramp': case 'off ramp': kids = side([faint('M20 60V6'), ...arrow('M20 60V46Q20 39 26 34L41 21', [41, 21], 48, 9, 14)]); break;
@@ -348,7 +356,7 @@ const TRACKER = typeof true !== 'undefined' && true, b = t => h('b', null, t), o
 function roadPrivacy(services) {
   return [h('p', null, 'The road map runs in your browser. It has no accounts and saves no places, no searches and no trips. Close the page and they are gone.'),
     h('h3', null, 'Your exact position'), h('ul', null, h('li', null, 'The page asks your browser for it only after you press Find me, Start, or Get directions with From left empty. You can say no and type where you start.'), h('li', null, 'It is used on your device, to put you on the map and to follow the route. It is never logged, and nobody who runs Trunkline can see it.'), h('li', null, 'It leaves your device in one case: as the start of a route you ask for. If you leave the route while you drive, it is sent again to find a new way.'), h('li', null, 'Your browser may ask its own maker, such as Google, Apple or Microsoft, to work out where you are. Its settings say more.'), h('li', null, 'Press Find me again to switch it off.')),
-    h('h3', null, 'Who gets what'), h('ul', null, h('li', null, b('The map: '), 'VersaTiles gets a request for each piece of map you look at, so it can tell which area that is.', ' ', out('https://versatiles.org/privacy/', 'VersaTiles privacy')), h('li', null, b('Finding places: '), 'VersaTiles gets the words you search for, and roughly the area on your map, to about 10 kilometres. It says it does not write down the words.'), h('li', null, b('Directions: '), 'FOSSGIS, a German association, gets the exact start and end of each route, and keeps requests in a log.', ' ', out('https://routing.openstreetmap.de/about.html', 'About the directions service')), h('li', null, 'Both see your internet address, as any website does, and that the request came from Trunkline. They get no name and nothing about your GitHub account. Their addresses are ', [services.tiles, services.search, services.routes].map(site).join(', '), '.'), h('li', null, 'GitHub hosts this page, so it sees your internet address too.')),
+    h('h3', null, 'Who gets what'), h('ul', null, h('li', null, b('The map: '), 'VersaTiles gets a request for each piece of map you look at, so it can tell which area that is.', ' ', out('https://versatiles.org/privacy/', 'VersaTiles privacy')), h('li', null, b('Finding places: '), 'VersaTiles gets the words you search for, and roughly the area on your map or around the other end of your trip, to about 10 kilometres. It says it does not write down the words.'), h('li', null, b('Directions: '), 'FOSSGIS, a German association, gets the exact start and end of each route, and keeps requests in a log.', ' ', out('https://routing.openstreetmap.de/about.html', 'About the directions service')), h('li', null, 'Both see your internet address, as any website does, and that the request came from Trunkline. They get no name and nothing about your GitHub account. Their addresses are ', [services.tiles, services.search, services.routes].map(site).join(', '), '.'), h('li', null, 'GitHub hosts this page, so it sees your internet address too.')),
     h('h3', null, 'The voice'), h('p', null, 'Directions are spoken only by voices that are on your own device, so street names are not sent anywhere to be read out.'),
     h('h3', null, 'Counting visits'), h('p', null, 'Microsoft Clarity, PostHog and Google Analytics, which count visits on Trunkline\'s front page, are not on this page.', TRACKER ? ' Only the counter below is.' : ' No visits are counted here.'), ...(TRACKER ? [h('h3', null, 'The visit counter Trunkline runs itself'), ...logged(false, true)] : [])];
 }
@@ -356,7 +364,7 @@ return { roadPrivacy };
 })();
 
 const { h, fill, $, VERSION } = $dom;
-const { ahead, apart, far, farWords, goesTo, isNight, lasts, makeRoute, number, onRoute, placeOf, pointAt, pointOf, road, towards, turnBetween, usesMiles, words } = $route;
+const { ahead, apart, drivesLeft, far, farWords, goesTo, isNight, lasts, makeRoute, number, onRoute, placeOf, pointAt, pointOf, road, towards, turnBetween, usesMiles, words } = $route;
 const { driven, pictures, roadStyle } = $style;
 const { car, compass, drums, icon, laneSigns, pin, speedometer, stepSign } = $parts;
 const { roadPrivacy } = $privacy;
@@ -373,9 +381,9 @@ async function ask(url, who) {
   if (res.status === 429) throw new Trouble(`The ${who} is busy. Wait a minute and try again.`);
   const j = await res.json().catch(() => null); if (!j) throw new Trouble(`The ${who} is not working right now. Try again later.`); return j;
 }
-async function search(text) {
+async function search(text, near) {
   const own = pointOf(text); if (own) return [own];
-  const q = new URLSearchParams({ q: text, limit: '6', lang: 'en' }), c = map?.getCenter(); if (c && map.getZoom() > 7) { q.set('lat', c.lat.toFixed(1)); q.set('lon', c.lng.toFixed(1)); q.set('zoom', '9'); }
+  const q = new URLSearchParams({ q: text, limit: '6', lang: 'en' }), c = near ? { lng: near[0], lat: near[1] } : map?.getZoom() > 7 ? map.getCenter() : null; if (c) { q.set('lat', c.lat.toFixed(1)); q.set('lon', c.lng.toFixed(1)); q.set('zoom', '9'); }
   const j = await ask(`${SERVICES.search}/api?${q}`, 'place search'); return (j.features || []).filter(f => f.geometry?.type === 'Point').map(placeOf);
 }
 let last = 0;
@@ -385,7 +393,7 @@ async function directions(from, to, way = null) {
   if (way !== null && j.code !== 'Ok') return directions(from, to);
   if (j.code === 'NoRoute') throw new Trouble('There is no road between those two places.'); if (j.code === 'NoSegment') throw new Trouble('One of those places is too far from any road.');
   if (j.code !== 'Ok' || !j.routes?.length) throw new Trouble('The directions service could not find a way. Try another place nearby.');
-  return makeRoute(j.routes[0]);
+  return makeRoute(j.routes[0], drivesLeft(trip.to?.country || trip.from?.country, Intl.DateTimeFormat().resolvedOptions().timeZone));
 }
 function firstView() {
   const zone = (Intl.DateTimeFormat().resolvedOptions().timeZone || '').split('/'), PLACES = { Australia: [134, -27, 3.4], Europe: [10, 50, 3.8], America: [-96, 38, 3.2], Asia: [95, 28, 2.8], Africa: [19, 3, 2.8], Pacific: [173, -41, 4.4], Indian: [73, -5, 3], Atlantic: [-20, 40, 2.6], Antarctica: [140, -40, 2.4] }, [x, y, z] = PLACES[zone[0]] || [10, 25, 1.6];
@@ -497,7 +505,7 @@ const board = open => { document.body.classList.toggle('board-open', open); if (
 async function resolve(which) {
   const field = $(which), text = field.value.trim(); if (which === 'from' && !text) { const f = await findMe(true, true); return { name: 'My position', where: '', p: f.p, mine: true }; }
   if (!text) throw new Trouble('Type where you want to go first.'); if (trip[which] && trip[which].name === text) return trip[which];
-  lcd('Looking', text); const all = await search(text); if (!all.length) throw new Trouble(`No place called "${text}" was found. Check the spelling, or add the town.`);
+  lcd('Looking', text); const other = trip[which === 'to' ? 'from' : 'to'], all = await search(text, other && !other.mine ? other.p : null); if (!all.length) throw new Trouble(`No place called "${text}" was found. Check the spelling, or add the town.`);
   if (all.length === 1) return choose(which, all[0]); return new Promise(done => offer(which, all, done));
 }
 function choose(which, place) { trip[which] = place; $(which).value = place.name; $('found').hidden = true; return place; }
@@ -512,7 +520,8 @@ async function plan() {
     const to = await resolve('to'); if (!to || own !== turn) return; const from = await resolve('from'); if (!from || own !== turn) return; Object.assign(trip, { from, to });
     lcd('Finding the way', `to ${to.name}`); const route = await directions(from.p, to.p); if (own !== turn) return;
     useRoute(route); phase('plan'); setPin('to', to.p); setPin('from', from.mine ? null : from.p); follow = false; paintDriven(); whole(); sumUp(); board(false);
-    const end = route.line[route.line.length - 1], gap = apart(end, to.p); if (gap > 250) { $('trouble').textContent = `The road ends about ${farWords(gap, miles)} from ${to.name}.`; $('trouble').hidden = false; }
+    const line = route.line, say = (does, s, p, place) => { const gap = apart(p, place.p), r = road(s); return gap > 100 ? `The route ${does}${r ? ` on ${r},` : ''} about ${farWords(gap, miles)} from ${place.mine ? 'you' : place.name}.` : ''; };
+    const note = [say('starts', route.steps[0], line[0], from), say('ends', route.steps[route.steps.length - 1], line[line.length - 1], to)].filter(Boolean).join(' '); $('trouble').textContent = note; $('trouble').hidden = !note;
   } catch (e) { if (own === turn) { trouble(e instanceof Trouble ? e.message : 'That did not work. Try again.'); if (!(e instanceof Trouble)) console.error(e); board(true); } } finally { if (own === turn) $('plan').disabled = false; }
 }
 function whole() { map.setPadding({ top: 0, bottom: 0, left: 0, right: 0 }); const b = new maplibre.LngLatBounds(); for (const p of trip.route.line) b.extend(p); map.fitBounds(b, { padding: { top: 84, bottom: 48, left: 56, right: 84 }, pitch: 0, bearing: 0, maxZoom: 16.5, duration: calm.matches ? 0 : 1100 }); }

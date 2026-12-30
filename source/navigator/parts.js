@@ -38,6 +38,7 @@ export function stepSign(step) {
   const right = !/left/.test(step.side), side = kids => right ? kids : mirror(kids); let kids;
   switch (step.type) {
     case 'arrive': kids = flag(); break;
+    case 'depart': kids = shape('straight', 9.5, 14.5); break;   // the service's side here is where the road lies, not a turn
     case 'roundabout': case 'rotary': case 'exit roundabout': case 'exit rotary': case 'roundabout turn': kids = roundabout(step); break;
     case 'fork': kids = side([faint('M24 60V42Q24 34 18 28L11 20'), ...arrow('M24 60V42Q24 36 29 31L41 20', [41, 20], 46, 9, 14)]); break;
     case 'on ramp': case 'off ramp': kids = side([faint('M20 60V6'), ...arrow('M20 60V46Q20 39 26 34L41 21', [41, 21], 48, 9, 14)]); break;

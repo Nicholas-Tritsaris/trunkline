@@ -18,11 +18,21 @@ export const turnBetween = (from, to) => ((to - from) % 360 + 540) % 360 - 180;
 /** A change of street name, or a road that carries on, needs no sign of its own. The list of directions still shows it. */
 const isQuiet = (type, side) => type === 'depart' || (/^(new name|continue|notification)$/.test(type) && (!side || side === 'straight'));
 
+/** Where people drive on the left: by the country of a place, or by the clock here when there is none. The directions service says "right" even in Sydney. */
+const LEFT = 'AG AI AU BB BD BM BN BS BT BW CC CK CX CY DM FJ FK GB GD GG GY HK ID IE IM IN JE JM JP KE KI KN KY LC LK LS MO MS MT MU MV MW MY MZ NA NF NP NR NU NZ PG PK PN SB SC SG SH SR SZ TC TH TK TL TO TT TV TZ UG VC VG VI WS ZA ZM ZW'.split(' ');
+const LEFT_ZONES = /^(Australia|Europe\/(London|Dublin|Malta|Guernsey|Jersey|Isle_of_Man)|Asia\/(Tokyo|Kolkata|Calcutta|Singapore|Bangkok|Jakarta|Hong_Kong|Macau|Kuala_Lumpur|Brunei|Colombo|Karachi|Dhaka|Kathmandu|Katmandu|Nicosia)|Pacific\/(Auckland|Fiji|Port_Moresby)|Africa\/(Johannesburg|Nairobi|Harare|Maputo|Lusaka|Kampala|Dar_es_Salaam|Windhoek|Gaborone|Blantyre)|America\/(Jamaica|Nassau|Barbados|Port_of_Spain)|Indian\/Mauritius)(\/|$)/;
+export const drivesLeft = (country, zone) => (country ? LEFT.includes(country.toUpperCase()) : LEFT_ZONES.test(zone || ''));
+/** A roundabout shows it by itself: where people drive on the left they go round clockwise. Null when the piece is too short to tell. */
+function clockwise(s) {
+  if (!/^(roundabout|rotary)$/.test(s.maneuver.type)) return null; const c = s.geometry.coordinates; let sum = 0;
+  for (let i = 2; i < c.length; i++) sum += turnBetween(towards(c[i - 2], c[i - 1]), towards(c[i - 1], c[i])); return Math.abs(sum) < 25 ? null : sum > 0;
+}
+
 /**
  * Turns the answer of the directions service (OSRM) into one line with a distance at every point, and a list of steps
  * that each know where on that line they start. Leaving a roundabout is part of going round it, so those two are one step.
  */
-export function makeRoute(answer) {
+export function makeRoute(answer, left = false) {
   const line = [], at = [], steps = [];
   for (const leg of answer.legs) for (const s of leg.steps) {
     const m = s.maneuver;
@@ -37,7 +47,7 @@ export function makeRoute(answer) {
     }
     steps.push({
       type: m.type, side: m.modifier || '', exit: m.exit || 0, place: m.location, before: m.bearing_before, after: m.bearing_after,
-      name: s.name || '', ref: s.ref || '', to: s.destinations || '', exits: s.exits || '', left: s.driving_side === 'left', length: s.distance, time: s.duration,
+      name: s.name || '', ref: s.ref || '', to: s.destinations || '', exits: s.exits || '', left: clockwise(s) ?? (left || s.driving_side === 'left'), length: s.distance, time: s.duration,
       lanes: s.intersections?.[0]?.lanes || [], quiet: isQuiet(m.type, m.modifier),
     });
   }
@@ -133,7 +143,7 @@ export const usesMiles = language => /-(US|GB|LR|MM)\b/i.test(language || '');
 export function placeOf({ properties: p, geometry }) {
   const street = [p.housenumber, p.street].filter(Boolean).join(' '), name = p.name || street || p.city || p.county || p.state || p.country || 'Unnamed place';
   const where = [p.name ? street : '', p.district !== p.city ? p.district : '', p.city, p.state, p.country].filter((x, i, all) => x && x !== name && all.indexOf(x) === i);
-  return { name, where: where.join(', '), p: geometry.coordinates.slice(0, 2) };
+  return { name, where: where.join(', '), p: geometry.coordinates.slice(0, 2), ...(p.countrycode ? { country: p.countrycode } : {}) };
 }
 /** Somebody may type a point on the map, latitude first, as phones and maps show it. */
 export function pointOf(text) {
