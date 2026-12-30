@@ -5,6 +5,7 @@
  */
 import { TYPES, typeOf, extOf } from './langs.js';
 import { scan } from './scan.js';
+import { about } from './about.js';
 
 export const SHARD_VERSION = 1;
 /** Folders of third-party or generated files: mapped, but not read for links. */
@@ -286,9 +287,9 @@ export function analyse(head, entries) {
     const key = p[0] + '|' + p[1] + '|' + p[2]; if (!uniq.has(key)) uniq.set(key, p);
   }
   // Packages this repository publishes to itself are inside links already.
-  const own = new Set(provides.pkgs.map(p => p[0] + '|' + p[1]));
+  const own = new Set(provides.pkgs.map(p => p[0] + '|' + p[1])), says = head.kind === 'gist' ? null : about(entries); // what the project says it is, for the signs in the test drive
   return {
     v: SHARD_VERSION, id: head.id, kind: head.kind || 'repo', sha: head.sha || '', meta: head.meta || {},
-    dirs, files, links, pkgs: [...uniq.values()].filter(p => !own.has(p[1] + '|' + p[2])), urls, provides, submodules: [...new Set(submodules)],
+    dirs, files, links, pkgs: [...uniq.values()].filter(p => !own.has(p[1] + '|' + p[2])), urls, provides, submodules: [...new Set(submodules)], ...(says ? { about: says } : {}),
   };
 }
