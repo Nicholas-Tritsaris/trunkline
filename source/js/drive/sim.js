@@ -68,7 +68,7 @@ export function testDrive(app, done) {
     catch (e) { console.info(`Test drive without 3D: ${e.message}`); engine = shop = tags = null; swap(); above(); }
   }
   function swap() { const g = h('canvas', { class: 'dr-view', role: 'img', 'aria-label': 'The road ahead' }); glass.replaceWith(g); glass = g; N = null; watch(); }
-  function above() { flat = new Nav(glass, view, roads); flat.night(lights, view.paper); root.classList.add('flat'); size(); say('This browser has no 3D graphics, so here is the road from above', 9000); }
+  function above() { flat = new Nav(glass, view, roads); flat.night(lights, view.paper); root.classList.add('flat'); size(); say('No 3D here, so you see it from above', 9000); }
 
   /* ---------- where the car is ---------- */
   const ground = { land: (x, y, m) => roads.land(x, y, m), get solid() { return N?.solid; }, road: (x, y) => onRoad(roads, N.near, x, y) };

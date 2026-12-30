@@ -6,18 +6,18 @@
      This page loads the visit counters, and a script here can read everything around it. Trunkline takes people's
      GitHub tokens, so it runs in a sealed frame: "sandbox" without allow-same-origin puts it in an origin of its
      own that nothing out here can read. Never add allow-same-origin here. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; frame-src https://trunkline.moe.page/app/app.html https://trunkline.moe.page/app/google.html; script-src 'sha256-wVBIIywvvL6HQjV1icdIBrxxgNGjSOdJaP6pJWFIqNo=' 'sha256-jdakYvDPOaCN/nc8xbIDSW1EenbX7UL/u18w5sgcp5k=' 'sha256-+av/3M4HeH2ff3kyFQVGjiwjg6OKW9RtoSTuC2+I2fg=' https://www.clarity.ms https://scripts.clarity.ms https://eu-assets.i.posthog.com/static/array.js https://trunkline.moe.page/app/trunkline-extra.js; connect-src https://*.clarity.ms https://eu.i.posthog.com https://blocksco-tracker.nicholas-tritsaris13.workers.dev; style-src 'sha256-8K3ptYrJ1pcvseuTzkU68IvtGB9FEWOwuqoZEy9riHQ=' 'sha256-YRuLnRTlsYVmDZ66+T5dXl/7o+A61j9pvaAgyvsthNM='; img-src https://trunkline.moe.page/app/img/; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; frame-src https://trunkline.moe.page/app/app.html https://trunkline.moe.page/app/google.html; script-src 'sha256-wVBIIywvvL6HQjV1icdIBrxxgNGjSOdJaP6pJWFIqNo=' 'sha256-eJ5s0iBDKT6Vf/YHz74VdxQzH+bYcyv+4SU32aNoWtw=' 'sha256-+av/3M4HeH2ff3kyFQVGjiwjg6OKW9RtoSTuC2+I2fg=' https://www.clarity.ms https://scripts.clarity.ms https://eu-assets.i.posthog.com/static/array.js https://trunkline.moe.page/app/trunkline-extra.js; connect-src https://*.clarity.ms https://eu.i.posthog.com https://blocksco-tracker.nicholas-tritsaris13.workers.dev; style-src 'sha256-8K3ptYrJ1pcvseuTzkU68IvtGB9FEWOwuqoZEy9riHQ=' 'sha256-YRuLnRTlsYVmDZ66+T5dXl/7o+A61j9pvaAgyvsthNM='; img-src https://trunkline.moe.page/app/img/; base-uri 'none'; form-action 'none'">
 <title>Trunkline: your whole GitHub account on one map</title>
 <meta name="description" content="One road map of every repository, folder, file and link in a GitHub account. Runs in your browser and keeps none of your code.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#1c6e40">
 <link rel="icon" href="app/img/logo.svg" type="image/svg+xml">
 <style>html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:#d6dce0;font:13px/1.5 Tahoma,Verdana,sans-serif}iframe{position:fixed;top:0;left:0;width:100%;height:100%;border:0}p{padding:20px}</style>
-<script defer src="app/trunkline-extra.js?v=98072"></script>
+<script defer src="app/trunkline-extra.js?v=41937"></script>
 </head>
 <body>
 <noscript><p>Trunkline draws its map with JavaScript. Switch JavaScript on for this page to use it.</p></noscript>
-<iframe title="Trunkline" src="app/app.html?v=98072" sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads" allow="clipboard-write *" referrerpolicy="no-referrer"></iframe>
+<iframe title="Trunkline" src="app/app.html?v=41937" sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads" allow="clipboard-write *" referrerpolicy="no-referrer"></iframe>
 <script>
 // The sealed page cannot hear the sign-in window by itself, so this passes its message in, and the answer back out.
 const frame = document.querySelector('iframe'), line = new BroadcastChannel('trunkline sign-in');
@@ -70,7 +70,7 @@ if (!navigator.globalPrivacyControl && navigator.doNotTrack !== '1') {
 
     // Google Tag Manager can load other scripts at any time, so it does not run on this page at all. It gets an empty frame of its own (google.html).
     const google = document.createElement('iframe'); google.hidden = true; google.title = 'Visit count'; google.setAttribute('sandbox', 'allow-scripts'); google.referrerPolicy = 'no-referrer';
-    google.src = 'app/google.html?v=98072#' + new URLSearchParams({ page: location.href, from: document.referrer }); document.body.append(google);
+    google.src = 'app/google.html?v=41937#' + new URLSearchParams({ page: location.href, from: document.referrer }); document.body.append(google);
 
     // The sealed page may say that one of these five things was done. Nothing else gets through, so nothing private can.
     const DONE = { github: 'Signed in with GitHub', token: 'Signed in with a token', public: 'Looked up a public account', map: 'Made a map', sample: 'Opened the sample map' };
