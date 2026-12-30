@@ -1,6 +1,6 @@
 /** The road map: the sums and words of a route, and what its page is allowed to do. navigator-route.json is a real answer of the directions service, with some points left out. Map data (c) OpenStreetMap contributors, ODbL. */
 import test from 'node:test'; import assert from 'node:assert/strict'; import { createHash } from 'node:crypto'; import { mkdtempSync, readFileSync, rmSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join } from 'node:path'; import { build } from '../build.mjs';
-import { roadStyle } from '../navigator/style.js';
+import { needed, offGlass, onGlass, place, readTile, world } from '../navigator/flat.js'; import { roadStyle } from '../navigator/style.js';
 import { ahead, apart, drivesLeft, far, farWords, goesTo, isNight, lasts, makeRoute, number, onRoute, placeOf, pointAt, pointOf, towards, turnBetween, usesMiles, words } from '../navigator/route.js';
 const answer = JSON.parse(readFileSync(new URL('./navigator-route.json', import.meta.url), 'utf8')).routes[0], route = makeRoute(answer), near = (a, b, by) => assert.ok(Math.abs(a - b) <= by, `${a} is not near ${b}`);
 const step = (type, side, more = {}) => ({ type, side, name: '', ref: '', to: '', exits: '', exit: 0, after: 0, before: 0, ...more });
@@ -55,6 +55,18 @@ test('the old paper: every pattern on the map is one that paper.js draws, and th
     const { layers } = roadStyle(night, { tiles: 'https://t' }, 'f/'), used = layers.map(l => l.paint?.['fill-pattern'] || l.paint?.['background-pattern']).filter(Boolean), at = id => layers.findIndex(l => l.id === id);
     assert.deepEqual([...new Set(used)].sort(), [...made].sort()); assert.equal(new Set(layers.map(l => l.id)).size, layers.length); assert.ok(at('bridge') < at('folds') && at('folds') < at('route-edge') && at('route') < at('grain')); assert.ok(layers.findIndex(l => l.type === 'symbol') > at('grain'), 'no crease or stain ever covers a name');
   }
+});
+/** Writes a small vector tile: what flat.js reads. */
+const num = v => { const b = []; do { b.push(v % 128 + (v > 127 ? 128 : 0)); v = Math.floor(v / 128); } while (v); return b; }, part = (n, bytes) => [...num(n * 8 + 2), ...num(bytes.length), ...bytes], word = (n, t) => part(n, [...Buffer.from(t)]), whole = (n, v) => [...num(n * 8), ...num(v)], zig = v => (v < 0 ? -v * 2 - 1 : v * 2);
+test('the flat map reads tiles: shapes, names, numbers and yes or no', () => {
+  const road = part(2, [...part(2, [0, 0, 1, 1, 2, 2]), ...whole(3, 2), ...part(4, [9, ...num(zig(1024)), ...num(zig(2048)), 18, ...num(zig(8)), ...num(zig(-16)), ...num(zig(0)), ...num(zig(300))])]), area = part(2, [...whole(3, 3), ...part(4, [9, 0, 0, 18, ...num(zig(4096)), 0, 0, ...num(zig(4096)), 15])]);
+  const tile = part(3, [...word(1, 'streets'), ...whole(15, 2), ...road, ...area, ...word(3, 'kind'), ...word(3, 'oneway'), ...word(3, 'lanes'), ...part(4, word(1, 'Straße')), ...part(4, whole(7, 1)), ...part(4, whole(6, zig(-3))), ...whole(5, 4096)]), { streets } = readTile(Uint8Array.from(tile).buffer);
+  assert.deepEqual(streets, [{ facts: { kind: 'Straße', oneway: true, lanes: -3 }, type: 2, lines: [[[128, 256], [129, 254], [129, 291.5]]] }, { facts: {}, type: 3, lines: [[[0, 0], [512, 0], [512, 512], [0, 0]]] }]); assert.deepEqual(readTile(new ArrayBuffer(0)), {});
+});
+test('the flat map puts a place where it belongs, turned or not, and asks for no more tiles than it shows', () => {
+  const v = { w: 800, h: 500, c: world([151.2153, -33.8568]), z: 15.3, b: 37, pad: { top: 200, bottom: 0, left: 0, right: 0 } }; onGlass(v, v.c).forEach((n, i) => near(n, [400, 350][i], 1e-6)); for (const p of [[0, 0], [791, 13]]) onGlass(v, offGlass(v, p)).forEach((n, i) => near(n, p[i], 1e-3));
+  place(world([151.2153, -33.8568])).toArray().forEach((n, i) => near(n, [151.2153, -33.8568][i], 1e-9)); const up = onGlass({ ...v, b: 0 }, world([151.2153, -33.85])); near(up[0], 400, 1e-6); assert.ok(up[1] < 350, 'north is up'); const east = onGlass({ ...v, b: 90 }, world([151.23, -33.8568])); near(east[0], 400, 1e-6); assert.ok(east[1] < 350, 'driving east, east is up');
+  assert.deepEqual(needed({ ...v, c: [.5, .5], z: 0, w: 300, h: 100, b: 0, pad: { ...v.pad, top: 0 } }), [[0, 0, 0]]); const list = needed(v); assert.ok(list.length < 12 && list.every(t => t[0] === 14) && list.some(t => t[1] === 15074 && t[2] === 9830), JSON.stringify(list));
 });
 
 const hashes = (page, tag) => [...page.matchAll(new RegExp(`<${tag}>([\\s\\S]*?)</${tag}>`, 'g'))].map(m => `'sha256-${createHash('sha256').update(m[1]).digest('base64')}'`);

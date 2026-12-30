@@ -9,6 +9,7 @@
 import * as maplibre from './maplibre/maplibre-gl.mjs';
 import { h, fill, $, VERSION } from '../js/dom.js';
 import { ahead, apart, drivesLeft, far, farWords, goesTo, isNight, lasts, makeRoute, number, onRoute, placeOf, pointAt, pointOf, road, towards, turnBetween, usesMiles, words } from './route.js';
+import { Map2, Mark } from './flat.js';
 import { driven, pictures, roadStyle } from './style.js';
 import { car, compass, drums, icon, laneSigns, pin, speedometer, stepSign } from './parts.js';
 import { roadPrivacy } from './privacy.js';
@@ -17,7 +18,7 @@ import { roadPrivacy } from './privacy.js';
 const SERVICES = __SERVICES__, HERE = new URL('./', import.meta.url).href, calm = matchMedia('(prefers-reduced-motion: reduce)'), small = matchMedia('(max-width: 960px)');
 const me = { on: false, watch: 0, fix: null, way: null, speed: null };
 const trip = { from: null, to: null, route: null, along: 0, mode: 'idle', lost: 0, asked: 0, wait: 20000, told: new Map(), offered: null };
-let map, blind = false, night = false, ownLight = false, miles = usesMiles(navigator.language), talk = true, follow = false, northUp = true, touched = 0, glide = null, zoom = 16.5;
+let map, Marker = maplibre.Marker, night = false, ownLight = false, miles = usesMiles(navigator.language), talk = true, follow = false, northUp = true, touched = 0, glide = null, zoom = 16.5;
 
 /* ---------- words on the display ---------- */
 const lcd = (one, two = '') => { $('lcd-1').textContent = one; $('lcd-2').textContent = two; };
@@ -66,7 +67,7 @@ function drawRough() {
   const f = me.fix, r = f && me.on && f.near > 25 && trip.mode !== 'demo' ? f.near : 0, k = r / 111195, ring = Array.from({ length: 49 }, (_, i) => { const a = i / 24 * Math.PI; return f ? [f.p[0] + k * Math.sin(a) / Math.cos(f.p[1] * Math.PI / 180), f.p[1] + k * Math.cos(a)] : [0, 0]; });
   map.getSource('me')?.setData(r ? { type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [ring] } } : { type: 'FeatureCollection', features: [] });
 }
-function setPin(which, p) { pins[which]?.remove(); delete pins[which]; if (p && !blind) pins[which] = new maplibre.Marker({ element: h('div', { class: 'stuck' }, pin(which === 'to' ? 'red' : 'green')), anchor: 'bottom', offset: [0, 3] }).setLngLat(p).addTo(map); }
+function setPin(which, p) { pins[which]?.remove(); delete pins[which]; if (p) pins[which] = new Marker({ element: h('div', { class: 'stuck' }, pin(which === 'to' ? 'red' : 'green')), anchor: 'bottom', offset: [0, 3] }).setLngLat(p).addTo(map); }
 function light(on) { if (night === on) return; night = on; document.body.classList.toggle('night', on); $('night').setAttribute('aria-pressed', String(on)); map?.setStyle(roadStyle(on, SERVICES, HERE + 'fonts/'), { diff: false }); }
 /** The screen goes dark when the sun sets where the map is, until somebody presses the Night key. */
 function lightByItself() { if (ownLight || !map) return; const c = me.fix && me.on ? me.fix.p : map.getZoom() > 5 ? map.getCenter().toArray() : null; if (c) light(isNight(c)); }
@@ -86,10 +87,8 @@ function shown() {
 let ticking = false, eye = 0, nose = null, held = false, bias = 0;
 function tick() {
   const s = shown(); if (!s || !(me.on || trip.mode === 'demo')) { ticking = false; return; }
-  if (!blind) {
-    puck ||= new maplibre.Marker({ element: h('div', { class: 'puck' }, car()), rotationAlignment: 'map', pitchAlignment: 'map' }).setLngLat(s.p).addTo(map);
-    nose = nose === null || calm.matches ? s.way : nose + turnBetween(nose, s.way) * .16; puck.setLngLat(s.p).setRotation(nose);
-  }
+  puck ||= new Marker({ element: h('div', { class: 'puck' }, car()), rotationAlignment: 'map', pitchAlignment: 'map' }).setLngLat(s.p).addTo(map);
+  nose = nose === null || calm.matches ? s.way : nose + turnBetween(nose, s.way) * .16; puck.setLngLat(s.p).setRotation(nose);
   if (follow) {
     zoom += (wantZoom() - zoom) * .03; eye += turnBetween(eye, s.way) * .07; const target = driving() ? { zoom, pitch: northUp ? 0 : 52, bearing: northUp ? 0 : eye } : {};
     // While a finger or the mouse is down the map stays put, or it would never feel the drag begin.
@@ -247,13 +246,11 @@ function wire() {
 }
 const link = (href, text) => h('a', { href, target: '_blank', rel: 'noopener' }, text);
 
-/** Without WebGL 2 there is no picture of the roads, but finding places, the directions and the voice need none. This takes the map's place there and does nothing. */
-function noMap() {
-  blind = true; const none = () => null; map = new Proxy({}, { get: (_, what) => (what === 'getZoom' ? () => 0 : none) });
-  $('map').append(h('p', { class: 'no-map' }, h('strong', null, 'This browser cannot draw the map'), ' It has WebGL 2 switched off or does not have it. Finding places and directions still work.')); document.body.classList.add('blind'); lcd('No map here', 'Directions still work');
-}
 function open() {
-  try { map = new maplibre.Map({ container: 'map', style: roadStyle(false, SERVICES, HERE + 'fonts/'), ...firstView(), attributionControl: false, maxPitch: 60, minZoom: 1.2, maxZoom: 19.5, dragRotate: true, fadeDuration: calm.matches ? 0 : 200, locale: { 'Map.Title': 'Road map' } }); } catch (e) { console.warn(e); return noMap(); }
+  try { map = new maplibre.Map({ container: 'map', style: roadStyle(false, SERVICES, HERE + 'fonts/'), ...firstView(), attributionControl: false, maxPitch: 60, minZoom: 1.2, maxZoom: 19.5, dragRotate: true, fadeDuration: calm.matches ? 0 : 200, locale: { 'Map.Title': 'Road map' } }); } catch (e) {
+    // Without WebGL 2 the map is drawn flat (flat.js). Everything else is the same.
+    console.warn(e); $('map').replaceChildren(); document.body.classList.add('flat'); Marker = Mark; map = new Map2({ container: 'map', ...firstView(), tiles: SERVICES.tiles }); northUp = true;
+  }
   map.setMissingStyleImageResolver(id => { const p = pictures(night)[id]; if (p && !map.hasImage(id)) map.addImage(id, p[0], p[1]); }); map.on('style.load', dress); map.on('rotate', () => rose.set(map.getBearing())); map.on('moveend', () => { if (!driving()) lightByItself(); }); setInterval(lightByItself, 240000);
   for (const e of ['dragstart', 'wheel', 'rotatestart', 'pitchstart', 'zoomstart']) map.on(e, x => { if (x.originalEvent) letGo(); });
   let bad = 0; map.on('error', e => { if (/tile|fetch|load/i.test(String(e.error?.message)) && Date.now() - bad > 30000) { bad = Date.now(); if (!driving()) lcd('Part of the map is missing', navigator.onLine === false ? 'There is no internet connection' : 'The map service did not answer'); } });
