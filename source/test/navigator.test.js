@@ -1,5 +1,6 @@
 /** The road map: the sums and words of a route, and what its page is allowed to do. navigator-route.json is a real answer of the directions service, with some points left out. Map data (c) OpenStreetMap contributors, ODbL. */
 import test from 'node:test'; import assert from 'node:assert/strict'; import { createHash } from 'node:crypto'; import { mkdtempSync, readFileSync, rmSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join } from 'node:path'; import { build } from '../build.mjs';
+import { roadStyle } from '../navigator/style.js';
 import { ahead, apart, drivesLeft, far, farWords, goesTo, isNight, lasts, makeRoute, number, onRoute, placeOf, pointAt, pointOf, towards, turnBetween, usesMiles, words } from '../navigator/route.js';
 const answer = JSON.parse(readFileSync(new URL('./navigator-route.json', import.meta.url), 'utf8')).routes[0], route = makeRoute(answer), near = (a, b, by) => assert.ok(Math.abs(a - b) <= by, `${a} is not near ${b}`);
 const step = (type, side, more = {}) => ({ type, side, name: '', ref: '', to: '', exits: '', exit: 0, after: 0, before: 0, ...more });
@@ -46,6 +47,14 @@ test('places: two lines for each, and a point typed by hand', () => {
 });
 test('the lamp: day and night at a place, whatever the clock here says', () => {
   const sydney = [151.2, -33.87], berlin = [13.4, 52.52]; for (const [p, t, dark] of [[sydney, '2026-12-30T02:00Z', false], [sydney, '2026-12-30T08:50Z', false], [sydney, '2026-12-30T09:45Z', true], [sydney, '2026-12-30T18:20Z', true], [sydney, '2026-12-30T19:30Z', false], [berlin, '2026-12-30T06:30Z', true], [berlin, '2026-12-30T12:00Z', false], [berlin, '2026-12-30T16:00Z', true], [berlin, '2026-06-21T19:00Z', false], [[15, 78], '2026-12-30T12:00Z', true]]) assert.equal(isNight(p, new Date(t)), dark, `${p} ${t}`);
+});
+
+test('the old paper: every pattern on the map is one that paper.js draws, and the names of places and roads lie on top of it', () => {
+  const made = [...readFileSync(new URL('../navigator/paper.js', import.meta.url), 'utf8').matchAll(/'(old-[a-z]+)':/g)].map(m => m[1]);
+  for (const night of [false, true]) {
+    const { layers } = roadStyle(night, { tiles: 'https://t' }, 'f/'), used = layers.map(l => l.paint?.['fill-pattern'] || l.paint?.['background-pattern']).filter(Boolean), at = id => layers.findIndex(l => l.id === id);
+    assert.deepEqual([...new Set(used)].sort(), [...made].sort()); assert.equal(new Set(layers.map(l => l.id)).size, layers.length); assert.ok(at('bridge') < at('folds') && at('folds') < at('route-edge') && at('route') < at('grain')); assert.ok(layers.findIndex(l => l.type === 'symbol') > at('grain'), 'no crease or stain ever covers a name');
+  }
 });
 
 const hashes = (page, tag) => [...page.matchAll(new RegExp(`<${tag}>([\\s\\S]*?)</${tag}>`, 'g'))].map(m => `'sha256-${createHash('sha256').update(m[1]).digest('base64')}'`);

@@ -116,9 +116,10 @@ All three are meant for modest use. A page that gets busy needs servers of its o
 - **The exact position** is asked for only after a press, and stays in `navigator/main.js`. It leaves the device only as the start of a route. Never give it, a search or a route to a visit counter, to storage or to the page's address. A log of where people drive could put them in danger.
 - **The credit** at the foot of the map is required by OpenStreetMap, VersaTiles and FOSSGIS. Keep it in sight.
 - **Which side people drive on** comes from the way a roundabout is drawn, then from the country. The directions service says "right" even in Sydney.
+- **The old paper** is drawn by `navigator/paper.js` when the page opens, so no picture has to be fetched: the grain, the creases, the worn ink and the patterns for woods, water, sand and buildings. Creases lie under the route, and every name lies on top of the paper. The creases are fainter at night, so that nobody takes one for a road.
 - **Without WebGL 2** there is no picture of the roads. The page says so, and search, directions and the voice still work.
 - **The voice** uses only voices that are on the device, because the others send the text away.
-- `navigator/route.js` has the sums and the words, `style.js` how the roads look by day and by night, `parts.js` the signs and dials, `privacy.js` what people are told, and `main.js` puts it together.
+- `navigator/route.js` has the sums and the words, `style.js` how the roads look by day and by night, `paper.js` the old paper, `parts.js` the signs and dials, `privacy.js` what people are told, and `main.js` puts it together.
 - `../app/maplibre/` is [MapLibre GL JS](https://maplibre.org) 6.23.1 as published (BSD licence), without the source map lines. To update it, copy `maplibre-gl.mjs`, `maplibre-gl-worker.mjs` and `maplibre-gl.css` from the `dist` folder of the npm package. `../app/fonts/` is [Overpass](https://github.com/RedHatOfficial/Overpass), the typeface of road signs (SIL Open Font License).
 
 ## The test drive
