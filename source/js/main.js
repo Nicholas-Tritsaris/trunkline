@@ -94,7 +94,7 @@ function drawDemo() {
 
 async function start() {
   desk = Desk(desk$, hooks); desk.csv = (cols, rows) => download(new Blob(['\ufeff' + [cols.map(c => c[1]), ...rows.map(r => cols.map(c => r[c[0]]))].map(l => l.map(v => { const s = String(v); return /[",\n]|^[=+@-]/.test(s) ? `"${(/^[=+@-]/.test(s) ? "'" : '') + s.replace(/"/g, '""')}"` : s; }).join(',')).join('\r\n')], { type: 'text/csv' }), `${desk.name}-report.csv`);
-  site = Site(site$, { ...hooks, sample: () => { open(sample.shards, sample.name); did('sample'); }, hasMap: () => !!desk.shards.length, toMap: () => show('desk') });
+  site = Site(site$, { ...hooks, sample: () => { open(sample.shards, sample.name); did('sample'); }, ride: () => { open(sample.shards, sample.name); did('sample'); desk.drive(); }, hasMap: () => !!desk.shards.length, toMap: () => show('desk') });
   const note = location.hash.slice(1); if (note) try { history.replaceState(null, '', location.pathname); } catch { }
   setSession(null); show('site'); if (NOTES[note]) tell(...NOTES[note]);
   // The page outside passes on what the sign-in window says. It may also ask for the privacy page, which its question about visits points to, and hears when that page is closed, so that it can ask again.
