@@ -8,7 +8,7 @@ The button needs one small service, `../login`, which runs on Cloudflare. Everyt
 
 ## Changing it
 
-1. Change the files in this folder. Never edit `../app.js`, `../app.css`, `../app.html`, `../signed-in.html` or `../../gitthingy.html` by hand, because the next build writes over them.
+1. Change the files in this folder. Never edit `../app.js`, `../app.css`, `../app.html`, `../signed-in.html`, `../trunkline-extra.js` or `../../gitthingy.html` by hand, because the next build writes over them.
 2. `npm install` once, then `npm test`.
 3. `npm run build`. This puts the page together and gives it a new build number.
 4. Commit each change on its own, with a message that says what changed. GitHub Pages puts the main branch online within a few minutes.
@@ -56,7 +56,11 @@ If the service is down or not switched on, the page shows no button and works wi
 
 ### Trunkline's own counter
 
-`../workers/tracker` is a counter of its own, with a private dashboard, and its README says how it works. The build picks the dashboard's look out of `css/trunkline.css` and `../img`, so it follows Trunkline's (`SHARED` and `PICTURES` in `build.mjs`). It counts only people who press **Agree** in the box that opens over the page on their first visit. `tracker.html` is that box, drawn like an iOS 6 alert, on the outer page and only there. Disagree, Escape and a phone's back button all mean no. Its Privacy link opens the privacy page inside the sealed frame, and the frame says when that page is closed, so the box can come back. `tracker.json` holds the counter's address, and with no address there is no box.
+`../workers/tracker` is a counter of its own, with a private dashboard, and its README says how it works. The build picks the dashboard's look out of `css/trunkline.css` and `../img`, so it follows Trunkline's (`SHARED` and `PICTURES` in `build.mjs`). It counts only people who press **Agree** in the box that opens over the page on their first visit. `tracker.html` is that box, drawn like an iOS 6 alert, on the outer page and only there. Disagree, Escape and a phone's back button all mean no. Its Privacy link opens the privacy page inside the sealed frame, and the frame says when that page is closed, so the box can come back. The answer is `yes` or `no` in a cookie, `trunkline_consent`. Anybody with the older answer `granted` agreed to a shorter list and is asked again. If the list ever grows again, change the word once more.
+
+`trunkline-extra.js` finds out what is sent about the device, after **Agree** and never before, and is loaded in the head of the outer page. One opening is one visit: that file sends it, and `tracker.html` sends a short one itself only if the file did not load. The box, `trunkline-extra.js`, `FIELDS` in the counter and the privacy page (`js/site.js`) have to say the same. Change them together.
+
+ `tracker.json` holds the counter's address, and with no address there is no box and no such file.
 
 ## How tokens are kept safe
 

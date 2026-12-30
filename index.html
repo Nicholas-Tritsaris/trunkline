@@ -6,17 +6,18 @@
      The other pages at this address share its storage and could look into this page. Trunkline takes people's
      GitHub tokens, so it runs in a sealed frame: "sandbox" without allow-same-origin puts it in an origin of its
      own that no other page can read. Never add allow-same-origin here. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; frame-src https://blocksco.moe.page/gitthingy/app.html https://blocksco.moe.page/gitthingy/google.html; script-src 'sha256-N771DGwLXKNJNZECUvQYLeGpe2b9VbbXbOjqqTA4O0g=' 'sha256-8D0jDo9twTfCRz1YazH4TZK4v0KigRVy+IetW3ep+Ak=' 'sha256-Tc60Mrn+8hvxxnDA2GmfPg1wks+jh9Ji/q0W11jqUsc=' https://www.clarity.ms https://scripts.clarity.ms https://eu-assets.i.posthog.com/static/array.js; connect-src https://*.clarity.ms https://eu.i.posthog.com https://blocksco-tracker.nicholas-tritsaris13.workers.dev; style-src 'sha256-8K3ptYrJ1pcvseuTzkU68IvtGB9FEWOwuqoZEy9riHQ=' 'sha256-YRuLnRTlsYVmDZ66+T5dXl/7o+A61j9pvaAgyvsthNM='; img-src https://blocksco.moe.page/gitthingy/img/; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; frame-src https://blocksco.moe.page/gitthingy/app.html https://blocksco.moe.page/gitthingy/google.html; script-src 'sha256-N771DGwLXKNJNZECUvQYLeGpe2b9VbbXbOjqqTA4O0g=' 'sha256-Mi2jphK9QcVotAu2q2LL6g0IQFdl/9MeU+L3mECbaPw=' 'sha256-vz2MBtq1y0Pa9s7wH0M09l3uyIltwQA3GHyK0m9kS9M=' https://www.clarity.ms https://scripts.clarity.ms https://eu-assets.i.posthog.com/static/array.js https://blocksco.moe.page/gitthingy/trunkline-extra.js; connect-src https://*.clarity.ms https://eu.i.posthog.com https://blocksco-tracker.nicholas-tritsaris13.workers.dev; style-src 'sha256-8K3ptYrJ1pcvseuTzkU68IvtGB9FEWOwuqoZEy9riHQ=' 'sha256-YRuLnRTlsYVmDZ66+T5dXl/7o+A61j9pvaAgyvsthNM='; img-src https://blocksco.moe.page/gitthingy/img/; base-uri 'none'; form-action 'none'">
 <title>Trunkline: your whole GitHub account on one map</title>
 <meta name="description" content="One road map of every repository, folder, file and link in a GitHub account. Runs in your browser and keeps none of your code.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#1c6e40">
 <link rel="icon" href="gitthingy/img/logo.svg" type="image/svg+xml">
 <style>html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:#d6dce0;font:13px/1.5 Tahoma,Verdana,sans-serif}iframe{position:fixed;top:0;left:0;width:100%;height:100%;border:0}p{padding:20px}</style>
+<script defer src="gitthingy/trunkline-extra.js?v=51714"></script>
 </head>
 <body>
 <noscript><p>Trunkline draws its map with JavaScript. Switch JavaScript on for this page to use it.</p></noscript>
-<iframe title="Trunkline" src="gitthingy/app.html?v=78330" sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads" allow="clipboard-write *" referrerpolicy="no-referrer"></iframe>
+<iframe title="Trunkline" src="gitthingy/app.html?v=51714" sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads" allow="clipboard-write *" referrerpolicy="no-referrer"></iframe>
 <script>
 // The sealed page cannot hear the sign-in window by itself, so this passes its message in, and the answer back out.
 const frame = document.querySelector('iframe'), line = new BroadcastChannel('trunkline sign-in');
@@ -59,7 +60,7 @@ if (!navigator.globalPrivacyControl && navigator.doNotTrack !== '1') {
 
     // Google Tag Manager can load other scripts at any time, so it does not run on this page at all. It gets an empty frame of its own (google.html).
     const google = document.createElement('iframe'); google.hidden = true; google.title = 'Visit count'; google.setAttribute('sandbox', 'allow-scripts'); google.referrerPolicy = 'no-referrer';
-    google.src = 'gitthingy/google.html?v=78330#' + new URLSearchParams({ page: location.href, from: document.referrer }); document.body.append(google);
+    google.src = 'gitthingy/google.html?v=51714#' + new URLSearchParams({ page: location.href, from: document.referrer }); document.body.append(google);
 
     // The sealed page may say that one of these five things was done. Nothing else gets through, so nothing private can.
     const DONE = { github: 'Signed in with GitHub', token: 'Signed in with a token', public: 'Looked up a public account', map: 'Made a map', sample: 'Opened the sample map' };
@@ -83,8 +84,8 @@ if (!navigator.globalPrivacyControl && navigator.doNotTrack !== '1') {
 @media (prefers-reduced-motion:no-preference){.ask[open]{animation:ask .34s ease-out}@keyframes ask{0%{transform:scale(.6);opacity:0}50%{transform:scale(1.06);opacity:1}75%{transform:scale(.97)}100%{transform:none}}}
 </style>
 <dialog class="ask" role="alertdialog" aria-labelledby="ask-name" aria-describedby="ask-words" tabindex="-1">
-<div class="ask-text"><h2 id="ask-name">&ldquo;Trunkline&rdquo; Would Like to Count Your Visit</h2>
-<p id="ask-words">If you agree, each visit logs your internet address, the page, the site you came from and basic device details. Disagree stops this count, not the other counters described under <button type="button">Privacy</button>.</p></div>
+<div class="ask-text"><h2 id="ask-name">&ldquo;Trunkline&rdquo; Would Like to Log Your Visits and Device Details</h2>
+<p id="ask-words">If you agree, each visit logs your internet address and rough location, the site you came from, and details of your browser and device, like its battery. That includes a fingerprint that can recognise this device when it comes back. Disagree stops this log, not the other counters described under <button type="button">Privacy</button>.</p></div>
 <div class="ask-keys"><button type="button">Disagree</button><button type="button">Agree</button></div>
 </dialog>
 <script>
@@ -95,7 +96,9 @@ if (!navigator.globalPrivacyControl && navigator.doNotTrack !== '1') {
     // The script above hides this page's cookies and most of its referrer from the other counters. These read and write the real ones.
     const get = name => Reflect.get(Document.prototype, name, document), keep = answer => { Reflect.set(Document.prototype, 'cookie', 'trunkline_consent=' + answer + '; path=/; SameSite=Lax; Secure; max-age=31536000', document); };
 
-    /** The path of this page without anything after ? or #, the site somebody came from without the page on it, and the device. */
+    /** One opening is one visit. trunkline-extra.js sends it with the details of the device. Should that file not have come, the visit is counted the short way. */
+    const visit = () => { const go = () => window.trunklineExtra ? trunklineExtra() : count(); if (document.readyState === 'loading') addEventListener('DOMContentLoaded', go, { once: true }); else go(); };
+    /** The short way: the path of this page without anything after ? or #, the site somebody came from without the page on it, and the screen, time zone and language. */
     function count() {
         try {
             const q = new URLSearchParams({ page: location.pathname }), add = (name, value) => { if (value) q.set(name, value); };
@@ -109,9 +112,9 @@ if (!navigator.globalPrivacyControl && navigator.doNotTrack !== '1') {
         const box = document.querySelector('.ask'), [more, no, yes] = box.querySelectorAll('button'), open = () => { box.showModal(); box.focus(); };   // the box itself, so that a key pressed by chance answers nothing
         // From here on the box is gone, and the keyboard goes back to Trunkline.
         const done = answer => { keep(answer); box.close(); box.remove(); frame.focus(); };
-        no.onclick = () => done('declined'); yes.onclick = () => { done('granted'); count(); };
+        no.onclick = () => done('no'); yes.onclick = () => { done('yes'); visit(); };
         // Escape, and the back button of a phone, are a no. They can never be a yes.
-        box.oncancel = e => { e.preventDefault(); done('declined'); };
+        box.oncancel = e => { e.preventDefault(); done('no'); };
         box.onkeydown = e => { if (e.key !== 'Tab') return; const at = document.activeElement; if (e.shiftKey ? at === more || at === box : at === yes) { e.preventDefault(); (e.shiftKey ? yes : more).focus(); } };
         // The privacy page is inside the sealed frame. This word opens it there and takes the box and the blur away, so it can be read. The box comes back when that page is closed.
         let ready = false; const show = () => frame.contentWindow.postMessage({ show: 'privacy' }, '*'); frame.addEventListener('load', () => { ready = true; }, { once: true });
@@ -120,7 +123,8 @@ if (!navigator.globalPrivacyControl && navigator.doNotTrack !== '1') {
         open();
     }
 
-    try { const said = /(?:^|;\s*)trunkline_consent=([^;]*)/.exec(get('cookie')); if (!said) ask(); else if (said[1] === 'granted') count(); } catch { }
+    // Until 30 December 2026 the answers were "granted" and "declined". That box said nothing of a fingerprint or a battery, so a "granted" from then is asked again. A no stays a no.
+    try { const said = /(?:^|;\s*)trunkline_consent=([^;]*)/.exec(get('cookie'))?.[1]; if (said === 'yes') visit(); else if (said !== 'no' && said !== 'declined') ask(); } catch { }
 })();
 </script>
 </body>

@@ -15,8 +15,8 @@
 @media (prefers-reduced-motion:no-preference){.ask[open]{animation:ask .34s ease-out}@keyframes ask{0%{transform:scale(.6);opacity:0}50%{transform:scale(1.06);opacity:1}75%{transform:scale(.97)}100%{transform:none}}}
 </style>
 <dialog class="ask" role="alertdialog" aria-labelledby="ask-name" aria-describedby="ask-words" tabindex="-1">
-<div class="ask-text"><h2 id="ask-name">&ldquo;Trunkline&rdquo; Would Like to Count Your Visit</h2>
-<p id="ask-words">If you agree, each visit logs your internet address, the page, the site you came from and basic device details. Disagree stops this count{{OTHERS}}<button type="button">Privacy</button>.</p></div>
+<div class="ask-text"><h2 id="ask-name">&ldquo;Trunkline&rdquo; Would Like to Log Your Visits and Device Details</h2>
+<p id="ask-words">If you agree, each visit logs your internet address and rough location, the site you came from, and details of your browser and device, like its battery. That includes a fingerprint that can recognise this device when it comes back. Disagree stops this log{{OTHERS}}<button type="button">Privacy</button>.</p></div>
 <div class="ask-keys"><button type="button">Disagree</button><button type="button">Agree</button></div>
 </dialog>
 <script>
@@ -27,7 +27,9 @@
     // The script above hides this page's cookies and most of its referrer from the other counters. These read and write the real ones.
     const get = name => Reflect.get(Document.prototype, name, document), keep = answer => { Reflect.set(Document.prototype, 'cookie', 'trunkline_consent=' + answer + '; path=/; SameSite=Lax; Secure; max-age=31536000', document); };
 
-    /** The path of this page without anything after ? or #, the site somebody came from without the page on it, and the device. */
+    /** One opening is one visit. trunkline-extra.js sends it with the details of the device. Should that file not have come, the visit is counted the short way. */
+    const visit = () => { const go = () => window.trunklineExtra ? trunklineExtra() : count(); if (document.readyState === 'loading') addEventListener('DOMContentLoaded', go, { once: true }); else go(); };
+    /** The short way: the path of this page without anything after ? or #, the site somebody came from without the page on it, and the screen, time zone and language. */
     function count() {
         try {
             const q = new URLSearchParams({ page: location.pathname }), add = (name, value) => { if (value) q.set(name, value); };
@@ -41,9 +43,9 @@
         const box = document.querySelector('.ask'), [more, no, yes] = box.querySelectorAll('button'), open = () => { box.showModal(); box.focus(); };   // the box itself, so that a key pressed by chance answers nothing
         // From here on the box is gone, and the keyboard goes back to Trunkline.
         const done = answer => { keep(answer); box.close(); box.remove(); frame.focus(); };
-        no.onclick = () => done('declined'); yes.onclick = () => { done('granted'); count(); };
+        no.onclick = () => done('no'); yes.onclick = () => { done('yes'); visit(); };
         // Escape, and the back button of a phone, are a no. They can never be a yes.
-        box.oncancel = e => { e.preventDefault(); done('declined'); };
+        box.oncancel = e => { e.preventDefault(); done('no'); };
         box.onkeydown = e => { if (e.key !== 'Tab') return; const at = document.activeElement; if (e.shiftKey ? at === more || at === box : at === yes) { e.preventDefault(); (e.shiftKey ? yes : more).focus(); } };
         // The privacy page is inside the sealed frame. This word opens it there and takes the box and the blur away, so it can be read. The box comes back when that page is closed.
         let ready = false; const show = () => frame.contentWindow.postMessage({ show: 'privacy' }, '*'); frame.addEventListener('load', () => { ready = true; }, { once: true });
@@ -52,6 +54,7 @@
         open();
     }
 
-    try { const said = /(?:^|;\s*)trunkline_consent=([^;]*)/.exec(get('cookie')); if (!said) ask(); else if (said[1] === 'granted') count(); } catch { }
+    // Until 30 December 2026 the answers were "granted" and "declined". That box said nothing of a fingerprint or a battery, so a "granted" from then is asked again. A no stays a no.
+    try { const said = /(?:^|;\s*)trunkline_consent=([^;]*)/.exec(get('cookie'))?.[1]; if (said === 'yes') visit(); else if (said !== 'no' && said !== 'declined') ask(); } catch { }
 })();
 </script>
