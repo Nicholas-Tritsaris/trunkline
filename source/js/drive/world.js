@@ -10,6 +10,8 @@ const COLORS = TYPE_IDS.map(t => lin(rgb(TYPES[t].color))), GREEN = [0.06, 0.30,
 const luck = (a, b = 0) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
 const SAND = 0, GRASS = 1, PAVED = 2, MAIN = 3, BRIDGE = 4, PLAIN = 5, STREET = 6, FOAM = 7, STONE = 8, PAINT = 9, SHADE = 10;
 
+/** How far in front of a sign no tree may stand, so that it can be read. */
+const CLEAR = { project: 16, exit: 14, brown: 14 };
 export class World {
   constructor(G, L, roads, { types = null } = {}) { this.G = G; this.L = L; this.roads = roads; this.types = types; this.rows = new Map(); this.packs = G.packages.filter(p => p.reach > 1); this.lit = -1; }
   rowsOf(i) { let r = this.rows.get(i); if (!r) this.rows.set(i, r = rows(this.G, this.L, i)); return r; }
@@ -27,7 +29,7 @@ export class World {
     /** A board on two posts, turned to face the angle `to`. */
     const board = (x, y, up, w, h, to, spec, { posts = 2, back = STEEL, post = STEEL, wide = 0.7 } = {}) => {
       const t = to - Math.PI / 2, c = Math.cos(t), s = Math.sin(t), nx = Math.cos(to), ny = Math.sin(to); box(x - nx * 0.05, up, y - ny * 0.05, w + 0.03, h + 0.03, 0.045, t, back, 1); for (let i = 0; i < posts; i++) { const k = posts === 1 ? 0 : (i ? 1 : -1) * w * wide; box(x - nx * 0.12 + c * k, up / 2 + h * 0.3, y - ny * 0.12 + s * k, 0.05 * Math.max(1, w / 2), up / 2 + h * 0.3, 0.05 * Math.max(1, w / 2), t, post, 1); solid.add({ x: x + c * k, y: y + s * k, r: 0.12 }, x + c * k, y + s * k, 0.2); }
-      cast(x, y, w, 0.05, up + h, t); signs.push({ ...spec, x, z: y, y: up, w, h, turn: t, d: hyp(x - cx, y - cy) });
+      if (CLEAR[spec.kind]) wayside(x, y, x + nx * CLEAR[spec.kind], y + ny * CLEAR[spec.kind], w + 0.9); cast(x, y, w, 0.05, up + h, t); signs.push({ ...spec, x, z: y, y: up, w, h, turn: t, d: hyp(x - cx, y - cy) });
     };
     const lamp = (x, y, to) => { box(x, 1.2, y, 0.035, 1.2, 0.035, 0, [0.20, 0.24, 0.22], 1); box(x + Math.cos(to) * 0.4, 2.42, y + Math.sin(to) * 0.4, 0.42, 0.025, 0.025, to, [0.20, 0.24, 0.22], 1); box(x + Math.cos(to) * 0.72, 2.385, y + Math.sin(to) * 0.72, 0.13, 0.03, 0.055, to, [0.95, 0.90, 0.78], 2); pools.push(x + Math.cos(to) * 0.9 - ox, y + Math.sin(to) * 0.9 - oy, 5, 5, 0, 1, 0, 0, x + Math.cos(to) * 0.9 - ox, y + Math.sin(to) * 0.9 - oy, x + Math.cos(to) * 0.9 - ox + 0.001, y + Math.sin(to) * 0.9 - oy, 4.6, 0.16, 0, 0); solid.add({ x, y, r: 0.1 }, x, y, 0.2); };
     const wayside = (ax, ay, bx, by, w) => block.add({ ax, ay, bx, by, w }, (ax + bx) / 2, (ay + by) / 2, hyp(bx - ax, by - ay) / 2 + w);

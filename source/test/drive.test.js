@@ -29,3 +29,8 @@ test('Signs say what the project says, and otherwise only what is known', () => 
 });
 test('Projects hidden on the map are left out of the drive', () => { const { G, L } = place(sample), off = new Set([G.repos[0].root, G.repos[5].root]), r = new Roads(G, L, off); assert.equal(r.isl.length, sample.length - 2); assert.equal(r.spread(r.isl[0]).size, sample.length - 2); });
 test('The drive asks nobody for anything', () => { const dir = new URL('../js/drive/', import.meta.url); for (const f of readdirSync(dir)) { const t = readFileSync(new URL(f, dir), 'utf8'); assert.ok(!/\bfetch\(|XMLHttpRequest|WebSocket|EventSource|sendBeacon|postMessage|localStorage|innerHTML|insertAdjacentHTML|importScripts/.test(t), f); assert.deepEqual([...t.matchAll(/https?:\/\/[^\s'"`)]+/g)].map(m => m[0]).filter(u => u !== 'http://www.w3.org/2000/svg'), [], f); } });
+test('No tree stands in front of a sign', () => {
+  const { G, L, roads } = place(sample), world = new World(G, L, roads); let looked = 0;
+  for (const q of roads.isl.slice(0, 12)) { const N = world.gather(q.x + q.ring, q.y, 200); for (const s of N.signs) { if (!['project', 'exit', 'brown'].includes(s.kind)) continue; const a = s.turn + Math.PI / 2, nx = Math.cos(a), ny = Math.sin(a); looked++; for (let i = 0; i < N.trees.length; i += 8) { const dx = N.trees[i] + N.org[0] - s.x, dy = N.trees[i + 1] + N.org[1] - s.z, f = dx * nx + dy * ny; assert.ok(f < 0.5 || f > 13 || Math.abs(dy * nx - dx * ny) > s.w, `${s.key} is hidden`); } } }
+  assert.ok(looked > 60);
+});
