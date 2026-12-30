@@ -61,3 +61,19 @@ test('going back or forward is kept and marked, and the details go with the visi
   await post({ page: '/' }); await post({ page: '/' }, { event: '?event=popstate' }); await post({ page: '/' }, { event: '?event=<b>' }); assert.deepEqual((await counter.settled(3)).map(r => r.event), [null, 'popstate', null]);
   await counter.night(new Date(Date.now() + 364 * 864e5)); assert.equal((await counter.rows()).length, 3); await counter.night(new Date(Date.now() + 367 * 864e5)); assert.equal((await counter.rows()).length, 0, 'the whole row goes, its JSON too');
 });
+
+/** The box and what comes after it (tracker.html), with a made-up page around it. */
+function page(cookie, { extra = true, loading = false } = {}) {
+  const calls = [], heard = {}, keys = () => ({ onclick: null, focus() { } }), [more, no, yes] = [keys(), keys(), keys()], state = { open: false, cookie }; class Document { }
+  Object.defineProperty(Document.prototype, 'cookie', { get: () => state.cookie, set: v => { state.set = v; state.cookie = v.split(';')[0]; }, configurable: true }); Object.defineProperty(Document.prototype, 'referrer', { get: () => 'https://news.example/post', configurable: true });
+  const box = { querySelectorAll: () => [more, no, yes], showModal() { state.open = true; }, close() { state.open = false; }, remove() { state.gone = true; }, focus() { }, get isConnected() { return !state.gone; }, get open() { return state.open; } }, document = new Document(); Object.assign(document, { readyState: loading ? 'loading' : 'complete', querySelector: () => box });
+  const w = { document, Document, navigator: { language: 'en-GB' }, location: { pathname: '/gitthingy.html' }, screen: { width: 1, height: 1 }, Intl, URLSearchParams, frame: { focus() { }, addEventListener() { }, contentWindow: {} }, addEventListener: (name, f) => { (heard[name] ??= []).push(f); }, fetch: async to => { calls.push(to); }, ...(extra ? { trunklineExtra: () => { calls.push('extra'); } } : {}) }; w.window = w;
+  vm.runInContext(readFileSync(new URL('../tracker.html', import.meta.url), 'utf8').match(/<script>([\s\S]*)<\/script>/)[1].replace('{{ADDRESS}}', 'https://counter.example'), vm.createContext(w)); return { calls, state, box, no, yes, ready: () => (heard.DOMContentLoaded || []).forEach(f => f()) };
+}
+test('the box: asked of newcomers and of those who agreed to the shorter list, never again after a no, and one visit for each opening', () => {
+  for (const cookie of ['', 'a=1', 'trunkline_consent=granted', 'trunkline_consent=x']) { const p = page(cookie); assert.ok(p.state.open, cookie); assert.deepEqual(p.calls, [], 'nothing before an answer'); p.yes.onclick(); assert.equal(p.state.set, 'trunkline_consent=yes; path=/; SameSite=Lax; Secure; max-age=31536000'); assert.deepEqual(p.calls, ['extra']); assert.ok(p.state.gone); }
+  for (const how of ['press', 'escape']) { const p = page(''); if (how === 'press') p.no.onclick(); else p.box.oncancel({ preventDefault() { } }); assert.equal(p.state.cookie, 'trunkline_consent=no'); assert.deepEqual(p.calls, []); assert.ok(p.state.gone); }
+  for (const cookie of ['trunkline_consent=no', 'trunkline_consent=declined']) { const p = page(cookie); assert.ok(!p.state.open); p.ready(); assert.deepEqual(p.calls, []); }
+  const back = page('trunkline_consent=yes', { loading: true }); assert.ok(!back.state.open); assert.deepEqual(back.calls, [], 'waits for the file in the head'); back.ready(); assert.deepEqual(back.calls, ['extra']);
+  const short = page('trunkline_consent=yes', { extra: false, loading: true }); short.ready(); assert.equal(short.calls.length, 1); assert.ok(short.calls[0].startsWith('https://counter.example/log?page=%2Fgitthingy.html'), 'the short way, when the file did not load');
+});
