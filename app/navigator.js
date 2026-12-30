@@ -1,6 +1,6 @@
 import * as maplibre from "./maplibre/maplibre-gl.mjs";
 const $dom = (() => {
-const VERSION = typeof "Version 1.0 beta, build 91977" === 'undefined' ? '' : "Version 1.0 beta, build 91977";
+const VERSION = typeof "Version 1.0 beta, build 31897" === 'undefined' ? '' : "Version 1.0 beta, build 31897";
 function h(tag, attrs, ...kids) {
   const e = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs || {})) {
@@ -218,13 +218,15 @@ const NIGHT = {
   roads: { motorway: ['#b75f2a', '#1a0c03'], trunk: ['#a5702d', '#1a1104'], primary: ['#96793b', '#181206'], secondary: ['#7c6c4a', '#161109'], tertiary: ['#6d6049', '#150f08'], street: ['#5b4f3b', '#18120a'], service: ['#4b4130', '#19130b'] },
   text: '#f2e7cd', halo: '#1a130a', town: '#fff5dc', wet: '#97c6cd', arrow: '#bba988', ahead: '#5aa4ff', edge: '#08182f', behind: '#6f6a5a',
 };
-const KINDS = { motorway: ['motorway'], trunk: ['trunk'], primary: ['primary'], secondary: ['secondary'], tertiary: ['tertiary'], street: ['residential', 'unclassified', 'living_street', 'busway'], service: ['service', 'track'] }, ORDER = Object.keys(KINDS);
+const KINDS = { motorway: ['motorway'], trunk: ['trunk'], primary: ['primary'], secondary: ['secondary'], tertiary: ['tertiary'], street: ['residential', 'unclassified', 'living_street', 'busway'], service: ['service', 'track'] };
+const ORDER = Object.keys(KINDS);
 const LAND = {
   farm: ['farmland', 'orchard', 'vineyard', 'plant_nursery', 'greenhouse_horticulture', 'farmyard'], built: ['residential', 'commercial', 'retail', 'garages', 'brownfield', 'greenfield'], works: ['industrial', 'railway', 'quarry', 'landfill'],
   park: ['park', 'grass', 'grassland', 'meadow', 'garden', 'village_green', 'recreation_ground', 'golf_course', 'cemetery', 'grave_yard', 'allotments', 'playground', 'heath', 'scrub', 'miniature_golf', 'wet_meadow'], forest: ['forest', 'swamp', 'bog', 'marsh', 'string_bog'], sand: ['sand', 'beach', 'shingle', 'bare_rock', 'scree'],
 };
 const PRINTS = { park: 'old-grass', forest: 'old-woods', sand: 'old-sand' };
-const WIDE = { motorway: [1, 2.8, 8, 26, 130], trunk: [.8, 2.4, 7.2, 23, 118], primary: [.5, 2, 6.4, 21, 108], secondary: [0, 1.3, 5.4, 19, 98], tertiary: [0, .7, 4.4, 17, 88], street: [0, 0, 2.6, 13, 72], service: [0, 0, 1.1, 7, 40] }, ZOOMS = [6, 10, 14, 17, 20];
+const WIDE = { motorway: [1, 2.8, 8, 26, 130], trunk: [.8, 2.4, 7.2, 23, 118], primary: [.5, 2, 6.4, 21, 108], secondary: [0, 1.3, 5.4, 19, 98], tertiary: [0, .7, 4.4, 17, 88], street: [0, 0, 2.6, 13, 72], service: [0, 0, 1.1, 7, 40] };
+const ZOOMS = [6, 10, 14, 17, 20];
 const kind = ['get', 'kind'], pick = f => ['match', kind, ...ORDER.flatMap(o => [KINDS[o], f(o)]), f('street')];
 const wide = (more = () => 0) => ['interpolate', ['exponential', 1.55], ['zoom'], ...ZOOMS.flatMap((z, i) => [z, ['*', ['case', ['==', ['get', 'link'], true], .68, 1], pick(o => WIDE[o][i] && WIDE[o][i] + more(o, i))]])];
 const edge = (o, i) => [.6, 1.2, 1.9, 3, 5][i], isRoad = ['match', kind, Object.values(KINDS).flat(), true, false], on = (name, yes = true) => yes ? ['==', ['get', name], true] : ['!=', ['get', name], true];
@@ -293,7 +295,7 @@ function pictures(night) {
     'one-way': make(22, 10, x => { x.strokeStyle = x.fillStyle = night ? NIGHT.arrow : DAY.arrow; x.lineWidth = 1.8; x.beginPath(); x.moveTo(2, 5); x.lineTo(14, 5); x.stroke(); x.beginPath(); x.moveTo(20, 5); x.lineTo(13, 1.4); x.lineTo(13, 8.6); x.closePath(); x.fill(); }),
   };
 }
-return { DAY, NIGHT, KINDS, LAND, PRINTS, WIDE, TOWN, BOLD, roadStyle, driven, pictures };
+return { DAY, NIGHT, KINDS, ORDER, LAND, PRINTS, WIDE, ZOOMS, TOWN, BOLD, roadStyle, driven, pictures };
 })();
 const $flat = (() => {
 const { DAY, KINDS, LAND, NIGHT, ORDER, PRINTS, WIDE, ZOOMS, pictures } = $style;

@@ -17,7 +17,8 @@ export const NIGHT = {
 };
 
 /** Which of the seven widths and colours a road gets. */
-export const KINDS = { motorway: ['motorway'], trunk: ['trunk'], primary: ['primary'], secondary: ['secondary'], tertiary: ['tertiary'], street: ['residential', 'unclassified', 'living_street', 'busway'], service: ['service', 'track'] }, ORDER = Object.keys(KINDS);
+export const KINDS = { motorway: ['motorway'], trunk: ['trunk'], primary: ['primary'], secondary: ['secondary'], tertiary: ['tertiary'], street: ['residential', 'unclassified', 'living_street', 'busway'], service: ['service', 'track'] };
+export const ORDER = Object.keys(KINDS);
 /** What the land is, by its colour above, and which of it has a pattern printed on it. */
 export const LAND = {
   farm: ['farmland', 'orchard', 'vineyard', 'plant_nursery', 'greenhouse_horticulture', 'farmyard'], built: ['residential', 'commercial', 'retail', 'garages', 'brownfield', 'greenfield'], works: ['industrial', 'railway', 'quarry', 'landfill'],
@@ -25,7 +26,8 @@ export const LAND = {
 };
 export const PRINTS = { park: 'old-grass', forest: 'old-woods', sand: 'old-sand' };
 /** How wide each is, in pixels, at zoom 6, 10, 14, 17 and 20. A minor road that is 0 wide is not drawn yet. */
-export const WIDE = { motorway: [1, 2.8, 8, 26, 130], trunk: [.8, 2.4, 7.2, 23, 118], primary: [.5, 2, 6.4, 21, 108], secondary: [0, 1.3, 5.4, 19, 98], tertiary: [0, .7, 4.4, 17, 88], street: [0, 0, 2.6, 13, 72], service: [0, 0, 1.1, 7, 40] }, ZOOMS = [6, 10, 14, 17, 20];
+export const WIDE = { motorway: [1, 2.8, 8, 26, 130], trunk: [.8, 2.4, 7.2, 23, 118], primary: [.5, 2, 6.4, 21, 108], secondary: [0, 1.3, 5.4, 19, 98], tertiary: [0, .7, 4.4, 17, 88], street: [0, 0, 2.6, 13, 72], service: [0, 0, 1.1, 7, 40] };
+export const ZOOMS = [6, 10, 14, 17, 20];
 
 const kind = ['get', 'kind'], pick = f => ['match', kind, ...ORDER.flatMap(o => [KINDS[o], f(o)]), f('street')];
 /** A slip road is thinner than the road it leaves. */
