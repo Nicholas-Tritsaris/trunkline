@@ -8,7 +8,7 @@ The button needs one small service, `../login`, which runs on Cloudflare. Everyt
 
 ## Changing it
 
-1. Change the files in this folder. Never edit `../index.html` or the pages in `../app` by hand, because the next build writes over them.
+1. Change the files in this folder. Never edit `../index.html`, `../navigator/index.html` or the pages in `../app` by hand, because the next build writes over them.
 2. `npm install` once, then `npm test`.
 3. `npm run build`. This puts the page together and gives it a new build number.
 4. Commit each change on its own, with a message that says what changed. GitHub Pages puts the main branch online within a few minutes.
@@ -45,20 +45,20 @@ If the service is down or not switched on, the page shows no button and works wi
 
 ## Counting visits
 
-`visits.html` holds the visit counters, Microsoft Clarity, PostHog and Google Tag Manager, and `visits.json` their names for this page. These names are made to be public. The build puts them on the outer page, `index.html`, and only there. That page holds nothing but the sealed frame, so Clarity records an empty page and none of them can see a token, a name, a repository or any code.
+`visits.html` holds the visit counters of other companies, Microsoft Clarity, PostHog and Google Tag Manager, and `visits.json` their names for this page. These names are made to be public. The build puts them on the outer page, `index.html`, and only there. That page holds nothing but the sealed frame, so Clarity records an empty page and none of them can see a token, a name, a repository or any code.
 
 - The sealed page may say that one of five things was done, like "Made a map". The outer page passes on those five phrases and nothing else.
 - They get no cookies or storage, and do not run at all for a browser that asks not to be tracked. The page's address is cut down to its `utm_` words before they start, and the page somebody came from to its site.
 - PostHog's recording, clicks, heatmaps, errors and surveys are off in the code, and the rules at the top of `index.html` keep out the scripts they need. Switching them on at PostHog changes nothing here.
 - Google Tag Manager can load other scripts whenever its container is changed at Google. So it runs in `google.html`, an empty hidden frame that cannot reach the outer page, the sealed frame or the sign-in window, and the rules there let it load and send to Google Analytics only. Another kind of tag added in the container will not run. To allow one, add its addresses to `GOOGLE` in `build.mjs` and describe it on the privacy page. Google's advertising features are off.
-- Never add them to `app.html`, `signed-in.html` or `../login`. A test checks that.
+- Never add them to `app.html`, `signed-in.html`, `navigator.html` or `../login`. A test checks that. The road map shows where somebody is and where they go, and Clarity records what a page shows.
 - The privacy page and the line at the foot of the start page describe all three. Change them together. Empty the names in `visits.json` and the counters and those words are gone.
 
 ### Trunkline's own counter
 
-`../tracker` is a counter of its own, with a private dashboard, and its README says how it works. The build picks the dashboard's look out of `css/trunkline.css` and `../app/img`, so it follows Trunkline's (`SHARED` and `PICTURES` in `build.mjs`). It counts only people who press **Agree** in the box that opens over the page on their first visit. `tracker.html` is that box, drawn like an iOS 6 alert, on the outer page and only there. Disagree, Escape and a phone's back button all mean no. Its Privacy link opens the privacy page inside the sealed frame, and the frame says when that page is closed, so the box can come back. The answer is `yes` or `no` in a cookie, `trunkline_consent`. Anybody with the older answer `granted` agreed to a shorter list and is asked again. If the list ever grows again, change the word once more.
+`../tracker` is a counter of its own, with a private dashboard, and its README says how it works. The build picks the dashboard's look out of `css/trunkline.css` and `../app/img`, so it follows Trunkline's (`SHARED` and `PICTURES` in `build.mjs`). It counts only people who press **Agree** in the box that opens over the page on their first visit. `tracker.html` is that box, drawn like an iOS 6 alert, on the outer page and on the road map, and one answer counts for both. The dashboard lists the road map as `/navigator/`. Disagree, Escape and a phone's back button all mean no. Its Privacy link opens the privacy page inside the sealed frame, and the frame says when that page is closed, so the box can come back. The answer is `yes` or `no` in a cookie, `trunkline_consent`. Anybody with the older answer `granted` agreed to a shorter list and is asked again. If the list ever grows again, change the word once more.
 
-`trunkline-extra.js` finds out what is sent about the device, after **Agree** and never before, and is loaded in the head of the outer page. One opening is one visit: that file sends it, and `tracker.html` sends a short one itself only if the file did not load. The box, `trunkline-extra.js`, `FIELDS` in the counter and the privacy page (`js/site.js`) have to say the same. Change them together.
+`trunkline-extra.js` finds out what is sent about the device, after **Agree** and never before, and is loaded in the head of the outer page. One opening is one visit: that file sends it, and `tracker.html` sends a short one itself only if the file did not load. The box, `trunkline-extra.js`, `FIELDS` in the counter and the list both privacy pages show (`js/logged.js`) have to say the same. Change them together.
 
  `tracker.json` holds the counter's address, and with no address there is no box and no such file.
 
@@ -99,6 +99,24 @@ One token covers one owner. For an organisation's private repositories, make a t
 | File menu | Save and reopen a map, save a picture, export GraphML for Gephi or yEd |
 
 It reads JavaScript, TypeScript, Vue, Svelte, Astro, HTML, CSS and Sass, Python, Lua and Luau, Java, Kotlin, C#, C and C++, Go, Rust, Ruby, PHP, Swift, Dart, shell, Markdown, JSON and YAML, plus package lists for npm, PyPI, Cargo, Go, Composer, RubyGems, NuGet, pub, Wally and GitHub Actions. Every other file still gets its place on the map.
+
+## The road map
+
+`navigator.html`, `navigator/` and `css/navigator.css` are the Navigator, a road map with driving directions, at https://trunkline.moe.page/navigator/. It is a page of its own because it has to load from other services, and the page that takes tokens may not.
+
+| | Who runs it | What it asks for |
+|---|---|---|
+| Map | [VersaTiles](https://versatiles.org/terms/), `tiles` in `navigator.json` | Any site may use it, for free and without a key. Requests are limited per visitor and there is no promise that it is up. No proxy in front of it. |
+| Places | VersaTiles, `search` | The same terms. 5 requests a second for each visitor. |
+| Directions | [FOSSGIS](https://routing.openstreetmap.de/about.html), `routes` | One request a second at most, no heavy use, the credit on the map and a link to "Fix the map". The page waits at least 1.1 seconds between requests, and 20 or more between new routes on the way. |
+
+All three are meant for modest use. A page that gets busy needs servers of its own or a paid service: put the new addresses in `navigator.json` and build. The map has to follow the Shortbread schema, the search has to be Photon and the directions OSRM, and all of these can be run by anybody.
+
+- **The exact position** is asked for only after a press, and stays in `navigator/main.js`. It leaves the device only as the start of a route. Never give it, a search or a route to a visit counter, to storage or to the page's address. A log of where people drive could put them in danger.
+- **The credit** at the foot of the map is required by OpenStreetMap, VersaTiles and FOSSGIS. Keep it in sight.
+- **The voice** uses only voices that are on the device, because the others send the text away.
+- `navigator/route.js` has the sums and the words, `style.js` how the roads look by day and by night, `parts.js` the signs and dials, `privacy.js` what people are told, and `main.js` puts it together.
+- `../app/maplibre/` is [MapLibre GL JS](https://maplibre.org) 6.23.1 as published (BSD licence), without the source map lines. To update it, copy `maplibre-gl.mjs`, `maplibre-gl-worker.mjs` and `maplibre-gl.css` from the `dist` folder of the npm package. `../app/fonts/` is [Overpass](https://github.com/RedHatOfficial/Overpass), the typeface of road signs (SIL Open Font License).
 
 ## What is where
 

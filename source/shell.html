@@ -22,6 +22,16 @@
 const frame = document.querySelector('iframe'), line = new BroadcastChannel('trunkline sign-in');
 line.onmessage = e => { if (e.data && e.data.id) frame.contentWindow.postMessage({ signIn: e.data }, '*'); };
 addEventListener('message', e => { if (e.source === frame.contentWindow && e.data && typeof e.data.heard === 'string') line.postMessage({ heard: e.data.heard }); });
+// What the question about visits needs of this page: where the keyboard goes once it is answered, and how to show the privacy page. That page
+// is inside the sealed frame. One word opens it there, and another comes back when it is closed.
+let ready = false; frame.addEventListener('load', () => { ready = true; }, { once: true });
+const outer = {
+  rest: () => frame.focus(),
+  privacy(then) {
+    const show = () => frame.contentWindow.postMessage({ show: 'privacy' }, '*'); frame.focus(); show(); if (!ready) frame.addEventListener('load', show, { once: true });
+    addEventListener('message', function shut(e) { if (e.source === frame.contentWindow && e.data && e.data.shut === 'privacy') { removeEventListener('message', shut); then(); } });
+  },
+};
 </script>
 {{VISITS}}{{TRACKER}}</body>
 </html>

@@ -20,7 +20,7 @@
 <div class="ask-keys"><button type="button">Disagree</button><button type="button">Agree</button></div>
 </dialog>
 <script>
-// Trunkline's own visit counter (../tracker), and the box that asks first. Like the other counters it runs out here and never
+// Trunkline's own visit counter (../tracker), and the box that asks first. It is on the outer page and on the road map, and never
 // in app.html. It sends nothing unless somebody pressed Agree, and does not even ask a browser that asks sites not to track it.
 (() => {
     if (navigator.globalPrivacyControl === true || navigator.doNotTrack === '1' || window.doNotTrack === '1') return;
@@ -41,16 +41,14 @@
 
     function ask() {
         const box = document.querySelector('.ask'), [more, no, yes] = box.querySelectorAll('button'), open = () => { box.showModal(); box.focus(); };   // the box itself, so that a key pressed by chance answers nothing
-        // From here on the box is gone, and the keyboard goes back to Trunkline.
-        const done = answer => { keep(answer); box.close(); box.remove(); frame.focus(); };
+        // From here on the box is gone, and the keyboard goes back to the page.
+        const done = answer => { keep(answer); box.close(); box.remove(); outer.rest(); };
         no.onclick = () => done('no'); yes.onclick = () => { done('yes'); visit(); };
         // Escape, and the back button of a phone, are a no. They can never be a yes.
         box.oncancel = e => { e.preventDefault(); done('no'); };
         box.onkeydown = e => { if (e.key !== 'Tab') return; const at = document.activeElement; if (e.shiftKey ? at === more || at === box : at === yes) { e.preventDefault(); (e.shiftKey ? yes : more).focus(); } };
-        // The privacy page is inside the sealed frame. This word opens it there and takes the box and the blur away, so it can be read. The box comes back when that page is closed.
-        let ready = false; const show = () => frame.contentWindow.postMessage({ show: 'privacy' }, '*'); frame.addEventListener('load', () => { ready = true; }, { once: true });
-        more.onclick = () => { box.close(); frame.focus(); show(); if (!ready) frame.addEventListener('load', show, { once: true }); };
-        addEventListener('message', e => { if (e.source === frame.contentWindow && e.data && e.data.shut === 'privacy' && box.isConnected && !box.open) { open(); more.focus(); } });
+        // Reading the privacy page takes the box and the blur away. The box comes back when that page is closed. Each page has its own way to show it (`outer`, in shell.html and navigator.html).
+        more.onclick = () => { box.close(); outer.privacy(() => { if (box.isConnected && !box.open) { open(); more.focus(); } }); };
         open();
     }
 

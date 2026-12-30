@@ -6,6 +6,7 @@ One map of a whole GitHub account: every repository, folder, file and link, at h
 |---|---|
 | `source/` | What Trunkline is made of. Change things here. Its [README](source/README.md) says how it works and how to change it |
 | `index.html`, `app/` | The page itself, put together by `npm run build` in `source/`. GitHub Pages puts these online |
+| `navigator/` | The road map with directions, at https://trunkline.moe.page/navigator/. Also put together by the build |
 | `login/` | The service behind **Sign in with GitHub**. Cloudflare runs it as the Worker `blocksco` |
 | `tracker/` | Trunkline's own visit counter and its dashboard. Cloudflare runs it as the Worker `blocksco-tracker`. Its [README](tracker/README.md) says more |
 

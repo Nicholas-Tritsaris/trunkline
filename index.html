@@ -6,23 +6,33 @@
      This page loads the visit counters, and a script here can read everything around it. Trunkline takes people's
      GitHub tokens, so it runs in a sealed frame: "sandbox" without allow-same-origin puts it in an origin of its
      own that nothing out here can read. Never add allow-same-origin here. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; frame-src https://trunkline.moe.page/app/app.html https://trunkline.moe.page/app/google.html; script-src 'sha256-N771DGwLXKNJNZECUvQYLeGpe2b9VbbXbOjqqTA4O0g=' 'sha256-osxoO7fkJzy5qzS2Lf1X2nc2n4Nl3rTHIr4S+1ASdIg=' 'sha256-TFt5SpWGszTA03JKFvLosOh0zHUTjKoagGjjECvXZJU=' https://www.clarity.ms https://scripts.clarity.ms https://eu-assets.i.posthog.com/static/array.js https://trunkline.moe.page/app/trunkline-extra.js; connect-src https://*.clarity.ms https://eu.i.posthog.com https://blocksco-tracker.nicholas-tritsaris13.workers.dev; style-src 'sha256-8K3ptYrJ1pcvseuTzkU68IvtGB9FEWOwuqoZEy9riHQ=' 'sha256-YRuLnRTlsYVmDZ66+T5dXl/7o+A61j9pvaAgyvsthNM='; img-src https://trunkline.moe.page/app/img/; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; frame-src https://trunkline.moe.page/app/app.html https://trunkline.moe.page/app/google.html; script-src 'sha256-wVBIIywvvL6HQjV1icdIBrxxgNGjSOdJaP6pJWFIqNo=' 'sha256-SyBVyYbXcogaPYYb6tzjQsEj8GRxog/geHyfbLNofZA=' 'sha256-+av/3M4HeH2ff3kyFQVGjiwjg6OKW9RtoSTuC2+I2fg=' https://www.clarity.ms https://scripts.clarity.ms https://eu-assets.i.posthog.com/static/array.js https://trunkline.moe.page/app/trunkline-extra.js; connect-src https://*.clarity.ms https://eu.i.posthog.com https://blocksco-tracker.nicholas-tritsaris13.workers.dev; style-src 'sha256-8K3ptYrJ1pcvseuTzkU68IvtGB9FEWOwuqoZEy9riHQ=' 'sha256-YRuLnRTlsYVmDZ66+T5dXl/7o+A61j9pvaAgyvsthNM='; img-src https://trunkline.moe.page/app/img/; base-uri 'none'; form-action 'none'">
 <title>Trunkline: your whole GitHub account on one map</title>
 <meta name="description" content="One road map of every repository, folder, file and link in a GitHub account. Runs in your browser and keeps none of your code.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#1c6e40">
 <link rel="icon" href="app/img/logo.svg" type="image/svg+xml">
 <style>html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:#d6dce0;font:13px/1.5 Tahoma,Verdana,sans-serif}iframe{position:fixed;top:0;left:0;width:100%;height:100%;border:0}p{padding:20px}</style>
-<script defer src="app/trunkline-extra.js?v=49359"></script>
+<script defer src="app/trunkline-extra.js?v=55244"></script>
 </head>
 <body>
 <noscript><p>Trunkline draws its map with JavaScript. Switch JavaScript on for this page to use it.</p></noscript>
-<iframe title="Trunkline" src="app/app.html?v=49359" sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads" allow="clipboard-write *" referrerpolicy="no-referrer"></iframe>
+<iframe title="Trunkline" src="app/app.html?v=55244" sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads" allow="clipboard-write *" referrerpolicy="no-referrer"></iframe>
 <script>
 // The sealed page cannot hear the sign-in window by itself, so this passes its message in, and the answer back out.
 const frame = document.querySelector('iframe'), line = new BroadcastChannel('trunkline sign-in');
 line.onmessage = e => { if (e.data && e.data.id) frame.contentWindow.postMessage({ signIn: e.data }, '*'); };
 addEventListener('message', e => { if (e.source === frame.contentWindow && e.data && typeof e.data.heard === 'string') line.postMessage({ heard: e.data.heard }); });
+// What the question about visits needs of this page: where the keyboard goes once it is answered, and how to show the privacy page. That page
+// is inside the sealed frame. One word opens it there, and another comes back when it is closed.
+let ready = false; frame.addEventListener('load', () => { ready = true; }, { once: true });
+const outer = {
+  rest: () => frame.focus(),
+  privacy(then) {
+    const show = () => frame.contentWindow.postMessage({ show: 'privacy' }, '*'); frame.focus(); show(); if (!ready) frame.addEventListener('load', show, { once: true });
+    addEventListener('message', function shut(e) { if (e.source === frame.contentWindow && e.data && e.data.shut === 'privacy') { removeEventListener('message', shut); then(); } });
+  },
+};
 </script>
 <script>
 // Microsoft Clarity, PostHog and Google count visits. They run out here, where there is nothing to see but the sealed frame: no token,
@@ -60,7 +70,7 @@ if (!navigator.globalPrivacyControl && navigator.doNotTrack !== '1') {
 
     // Google Tag Manager can load other scripts at any time, so it does not run on this page at all. It gets an empty frame of its own (google.html).
     const google = document.createElement('iframe'); google.hidden = true; google.title = 'Visit count'; google.setAttribute('sandbox', 'allow-scripts'); google.referrerPolicy = 'no-referrer';
-    google.src = 'app/google.html?v=49359#' + new URLSearchParams({ page: location.href, from: document.referrer }); document.body.append(google);
+    google.src = 'app/google.html?v=55244#' + new URLSearchParams({ page: location.href, from: document.referrer }); document.body.append(google);
 
     // The sealed page may say that one of these five things was done. Nothing else gets through, so nothing private can.
     const DONE = { github: 'Signed in with GitHub', token: 'Signed in with a token', public: 'Looked up a public account', map: 'Made a map', sample: 'Opened the sample map' };
@@ -89,7 +99,7 @@ if (!navigator.globalPrivacyControl && navigator.doNotTrack !== '1') {
 <div class="ask-keys"><button type="button">Disagree</button><button type="button">Agree</button></div>
 </dialog>
 <script>
-// Trunkline's own visit counter (../tracker), and the box that asks first. Like the other counters it runs out here and never
+// Trunkline's own visit counter (../tracker), and the box that asks first. It is on the outer page and on the road map, and never
 // in app.html. It sends nothing unless somebody pressed Agree, and does not even ask a browser that asks sites not to track it.
 (() => {
     if (navigator.globalPrivacyControl === true || navigator.doNotTrack === '1' || window.doNotTrack === '1') return;
@@ -110,16 +120,14 @@ if (!navigator.globalPrivacyControl && navigator.doNotTrack !== '1') {
 
     function ask() {
         const box = document.querySelector('.ask'), [more, no, yes] = box.querySelectorAll('button'), open = () => { box.showModal(); box.focus(); };   // the box itself, so that a key pressed by chance answers nothing
-        // From here on the box is gone, and the keyboard goes back to Trunkline.
-        const done = answer => { keep(answer); box.close(); box.remove(); frame.focus(); };
+        // From here on the box is gone, and the keyboard goes back to the page.
+        const done = answer => { keep(answer); box.close(); box.remove(); outer.rest(); };
         no.onclick = () => done('no'); yes.onclick = () => { done('yes'); visit(); };
         // Escape, and the back button of a phone, are a no. They can never be a yes.
         box.oncancel = e => { e.preventDefault(); done('no'); };
         box.onkeydown = e => { if (e.key !== 'Tab') return; const at = document.activeElement; if (e.shiftKey ? at === more || at === box : at === yes) { e.preventDefault(); (e.shiftKey ? yes : more).focus(); } };
-        // The privacy page is inside the sealed frame. This word opens it there and takes the box and the blur away, so it can be read. The box comes back when that page is closed.
-        let ready = false; const show = () => frame.contentWindow.postMessage({ show: 'privacy' }, '*'); frame.addEventListener('load', () => { ready = true; }, { once: true });
-        more.onclick = () => { box.close(); frame.focus(); show(); if (!ready) frame.addEventListener('load', show, { once: true }); };
-        addEventListener('message', e => { if (e.source === frame.contentWindow && e.data && e.data.shut === 'privacy' && box.isConnected && !box.open) { open(); more.focus(); } });
+        // Reading the privacy page takes the box and the blur away. The box comes back when that page is closed. Each page has its own way to show it (`outer`, in shell.html and navigator.html).
+        more.onclick = () => { box.close(); outer.privacy(() => { if (box.isConnected && !box.open) { open(); more.focus(); } }); };
         open();
     }
 

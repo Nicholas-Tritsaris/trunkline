@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- Made by source/build.mjs. Change the source, not this file.
+     The road map. It is a page of its own because it loads pictures of roads and asks for directions from other services. Nobody's GitHub
+     token is ever on this page, and the pages that hold one are not allowed to talk to those services. -->
+<meta http-equiv="Content-Security-Policy" content="{{RULES}}">
+<title>Trunkline Navigator: a road map with directions</title>
+<meta name="description" content="A road map of the whole world with driving directions and your live position, in a car navigator from the 2000s. Free, and nothing to install.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#b9c0c5">
+<link rel="icon" href="../app/img/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../app/maplibre/maplibre-gl.css?v={{BUILD}}">
+<link rel="stylesheet" href="../app/navigator.css?v={{BUILD}}">
+{{EXTRA}}<script type="module" src="../app/navigator.js?v={{BUILD}}"></script>
+</head>
+<body>
+<noscript><p class="no-script">The road map is drawn with JavaScript. Switch JavaScript on for this page to use it.</p></noscript>
+<div class="dash" tabindex="-1">
+<header class="badge"><a class="brand" href="../"><img src="../app/img/logo.svg" width="34" height="34" alt=""><span><strong>Trunkline</strong> Navigator</span></a><nav><a href="../"><span>Map your </span>GitHub code</a><button type="button" id="privacy">Privacy</button></nav></header>
+<main class="unit">
+<div class="glass">
+<div id="map" role="region" aria-label="Road map"></div>
+<section class="gantry" id="gantry" aria-label="Next turn" hidden><div class="sign"><div class="sign-face"><span id="turn-arrow"></span><div class="sign-words"><strong id="turn-far"></strong><span id="turn-road"></span></div><div class="lanes" id="lanes" hidden></div></div></div><div class="then" id="then" hidden><span>Then</span><span id="then-arrow"></span></div></section>
+<button type="button" class="on-glass rose-key" id="rose" aria-label="Turn north up"></button>
+<div class="rocker"><button type="button" id="closer" aria-label="Closer">+</button><button type="button" id="further" aria-label="Further away">&minus;</button></div>
+<button type="button" class="on-glass again" id="again" hidden>Back to me</button>
+<p class="credit" id="credit"></p>
+<div class="shine" aria-hidden="true"></div>
+</div>
+<p class="sticker">Follow the road signs, not this screen.<span> Set your trip before you drive off.</span></p>
+<p class="serial" id="serial"></p>
+</main>
+<section class="cluster" aria-label="Dashboard">
+<div class="dial-hole" id="dial"></div>
+<div class="readings"><div class="counter"><span id="counter"></span><span id="counter-unit">km to go</span></div><div class="lcd" id="lcd" role="status"><div class="lcd-1" id="lcd-1">Ready</div><div class="lcd-2" id="lcd-2">Choose where to go</div></div></div>
+<div class="keys"><button type="button" class="key" id="trip"></button><button type="button" class="key" id="find" aria-pressed="false"></button><button type="button" class="key" id="voice" aria-pressed="true"></button><button type="button" class="key" id="night" aria-pressed="false"></button><button type="button" class="key go" id="go" disabled></button></div>
+</section>
+<aside class="board" id="board" aria-label="Your trip"><div class="clip" aria-hidden="true"></div><div class="sheet">
+<button type="button" class="shut" id="shut" aria-label="Close the trip sheet"></button>
+<h1>Where to?</h1>
+<form id="form" autocomplete="off">
+<div class="stops"><div class="field"><label for="from">From</label><input id="from" type="search" enterkeyhint="search" placeholder="My position" autocapitalize="words" spellcheck="false"></div>
+<div class="field"><label for="to">To</label><input id="to" type="search" enterkeyhint="search" placeholder="A place or an address" autocapitalize="words" spellcheck="false"></div>
+<button type="button" class="swap" id="swap" aria-label="Swap From and To"></button></div>
+<button type="submit" class="press" id="plan">Get directions</button>
+</form>
+<p class="note bad" id="trouble" role="alert" hidden></p>
+<ul class="found" id="found" hidden></ul>
+<section id="way" hidden><p class="total" id="total"></p><div class="pair"><button type="button" class="press main" id="start">Start driving</button><button type="button" class="press" id="demo">Try it without driving</button></div><ol class="turns" id="turns"></ol></section>
+<div class="foot"><fieldset class="units"><legend>Distances in</legend><label><input type="radio" name="units" value="km"> Kilometres</label><label><input type="radio" name="units" value="mi"> Miles</label></fieldset>
+<p class="note">You can also press and hold a place on the map to go there. There is no live traffic, and roads may have changed.</p><p class="note" id="version"></p></div>
+</div></aside>
+</div>
+<dialog class="papers" id="papers" aria-labelledby="papers-name"><div class="papers-head"><h2 id="papers-name">Privacy</h2><button type="button" class="dlg-x" aria-label="Close"></button></div><div class="papers-body doc" id="papers-body" tabindex="0"></div><div class="papers-foot"><button type="button" class="press main">Close</button></div></dialog>
+<script>
+// The privacy sheet. It opens from its button, and from the question about visits, which comes back when the sheet is closed.
+const outer = {
+  rest: () => document.querySelector('.dash').focus(),
+  privacy(then) { const papers = document.getElementById('papers'); papers.showModal(); document.getElementById('papers-body').focus(); papers.addEventListener('close', then, { once: true }); },
+};
+for (const key of document.querySelectorAll('#papers button')) key.onclick = () => key.closest('dialog').close();
+</script>
+{{TRACKER}}</body>
+</html>

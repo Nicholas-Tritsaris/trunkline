@@ -1,0 +1,5 @@
+{
+  "tiles": "https://tiles.versatiles.org",
+  "search": "https://geocode.versatiles.org",
+  "routes": "https://routing.openstreetmap.de/routed-car"
+}
