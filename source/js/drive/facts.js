@@ -8,11 +8,14 @@ const num = v => Number(v || 0).toLocaleString('en-AU'), many = (c, one, more = 
 /** File types that count as the language a project is written in. */
 const CODE = new Set('js ts vue svelte html css py lua java kt cs c go rust ruby php swift dart shell sql'.split(' ')), SAY = { html: 'HTML', css: 'CSS', vue: 'Vue', svelte: 'Svelte', lua: 'Lua', c: 'C or C++', shell: 'shell script' };
 
+/** Words that only say the name again tell nobody what the project does. */
+const bare = s => plain(s).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ''), named = (s, name) => bare(s) === bare(name);
+
 export function factsOf(roads, q) {
   if (q.facts) return q.facts; const { G } = roads, R = q.R, m = R.meta || {}, files = R.shard.files.length, lines = G.lines[q.root], mix = written(G, q.root), code = mix.filter(([t, w], k) => CODE.has(t) && (w > 0.04 || !k)), gist = R.kind === 'gist';
-  const said = plain(m.description || ''), own = R.shard.about, words = Array.isArray(own) && typeof own[0] === 'string' ? plain(own[0]) : '', from = Array.isArray(own) ? plain(own[1] || '') : '';
-  let what = '', source = ''; if (said && !(gist && said === q.name)) { what = shorten(said, 240); source = 'GitHub'; } else if (words) { what = shorten(words, 240); source = from || 'its README'; }
-  const langs = (code.length ? code : mix).slice(0, 3).map(([t]) => SAY[t] || TYPES[t].name), same = (a, b) => a.toLowerCase().replace(/\W+/g, '').startsWith(b.toLowerCase().replace(/\W+/g, '').slice(0, 40)), more = what && words && source === 'GitHub' && !same(words, what) && !same(what, words) ? { text: shorten(words, 240), from: from || 'its README' } : null;
+  const said = named(m.description || '', q.name) ? '' : plain(m.description || ''), own = R.shard.about, words = Array.isArray(own) && typeof own[0] === 'string' && !named(own[0], q.name) ? plain(own[0]) : '', from = Array.isArray(own) ? plain(own[1] || '') : '';
+  let what = '', source = ''; if (said) { what = shorten(said, 240); source = 'GitHub'; } else if (words) { what = shorten(words, 240); source = from || 'its README'; }
+  const langs = (code.length ? code : mix).slice(0, 3).map(([t]) => SAY[t] || TYPES[t].name), same = (a, b) => bare(a).startsWith(bare(b).slice(0, 40)), more = what && words && source === 'GitHub' && !same(words, what) && !same(what, words) ? { text: shorten(words, 240), from: from || 'its README' } : null;
   let hub = -1, used = 1; for (let i = R.file0; i <= G.last[q.root]; i++) { const u = G.inAt[i + 1] - G.inAt[i]; if (u > used) { used = u; hub = i; } }
   const packs = new Set(); for (let i = R.file0; i <= G.last[q.root]; i++) for (let k = G.outAt[i]; k < G.outAt[i + 1]; k++) if (G.kind[G.dst[G.out[k]]] === KIND.PACKAGE) packs.add(G.dst[G.out[k]]);
   const topics = (Array.isArray(m.topics) ? m.topics : []).map(t => plain(t)).filter(Boolean).slice(0, 6);

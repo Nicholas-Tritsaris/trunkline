@@ -23,7 +23,7 @@ for (const name of ['sample', 'one', 'two', 'gists', 'five empty ones']) test(`S
 });
 test('The satnav finds the way from anywhere to anywhere', () => { const { roads } = place(sample), [a] = roads.isl; for (const b of roads.isl) { const g = guide(roads, { x: a.x + a.ring + 0.86, y: a.y, a: Math.PI / 2, v: 3 }, b); assert.ok(b === a ? g.here : /^(Left|Right) in [\d.]+ k?m to /.test(g.say), g.say); } });
 test('Signs say what the project says, and otherwise only what is known', () => {
-  const { roads } = place(town([5, 5, 0], r => (r === 0 ? { description: 'Sells <b>umbrellas</b>\u202e' } : {}))), [a, b, c] = roads.isl.map(q => factsOf(roads, q));
+  const { roads } = place(town([5, 5, 0], r => (r === 0 ? { description: 'Sells <b>umbrellas</b>\u202e' } : r === 1 ? { description: 'P1!' } : {}))), [a, b, c] = roads.isl.map(q => factsOf(roads, q));
   assert.equal(a.what, 'Sells <b>umbrellas</b>'); assert.equal(a.source, 'GitHub'); assert.equal(sentence(b), 'No description yet. It is written in JavaScript.'); assert.equal(sentence(c), 'There are no files in it yet.'); assert.ok(ticker(c).every(t => typeof t === 'string' && t));
   const s = place(sample).roads, f = factsOf(s, s.isl.find(q => q.name === 'express')); assert.equal(f.what, 'Fast, unopinionated, minimalist web framework for Node.js.'); assert.match(f.source, /readme/i);
 });
