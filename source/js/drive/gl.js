@@ -184,15 +184,15 @@ export class Engine {
     this.aniso = gl.getExtension('EXT_texture_filter_anisotropic'); this.small = small; this.setup();
   }
   setup() {
-    const { gl } = this; this.prog = {}; for (const [k, s] of Object.entries(SRC)) this.prog[k] = this.compile(k, s);
+    const { gl } = this; this.prog = {}; const all = Object.entries(SRC).map(([k, s]) => [k, s, this.compile(s)]); for (const [k, s, p] of all) this.prog[k] = this.ready(k, s, p); // all are handed over before any is waited for, so that the driver can work on several at once
     const buf = d => { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(d), gl.STATIC_DRAW); return b; }, mesh = ([p, n], s) => ({ p: buf(p), n: n && buf(n), s, count: p.length / s });
     const car = this.car = carMesh(); this.mesh = { quad: mesh([QUAD], 2), box: mesh(boxMesh(), 3), house: mesh(houseMesh(), 4), tree: mesh(treeMesh(), 4), car: mesh([car.p, car.n], 4), cast: mesh([fan(CAST)], 3) }; this.sets = {};
     this.noise = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, this.noise); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 256, 256, 0, gl.RGBA, gl.UNSIGNED_BYTE, noise()); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); if (this.aniso) gl.texParameterf(gl.TEXTURE_2D, this.aniso.TEXTURE_MAX_ANISOTROPY_EXT, 4);
     gl.clearColor(0.6, 0.7, 0.8, 1); gl.depthFunc(gl.LEQUAL); gl.disable(gl.CULL_FACE);
   }
-  compile(name, { v, f, a }) {
-    const { gl } = this, sh = (t, s) => { const q = gl.createShader(t); gl.shaderSource(q, s.trim()); gl.compileShader(q); if (!gl.getShaderParameter(q, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(`${name}: ${gl.getShaderInfoLog(q)}`); return q; };
-    const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, v)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, f)); a.forEach((n, i) => gl.bindAttribLocation(p, i, n)); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error(`${name}: ${gl.getProgramInfoLog(p)}`);
+  compile({ v, f, a }) { const { gl } = this, p = gl.createProgram(), sh = [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]].map(([t, s]) => { const q = gl.createShader(t); gl.shaderSource(q, s.trim()); gl.compileShader(q); gl.attachShader(p, q); return q; }); a.forEach((n, i) => gl.bindAttribLocation(p, i, n)); gl.linkProgram(p); return { p, sh }; }
+  ready(name, { a }, { p, sh }) {
+    const { gl } = this; if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error(`${name}: ${sh.map(q => gl.getShaderInfoLog(q)).join(' ')} ${gl.getProgramInfoLog(p)}`);
     const u = {}; for (let i = 0, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i < n; i++) { const q = gl.getActiveUniform(p, i); u[q.name] = { at: gl.getUniformLocation(p, q.name), t: q.type }; } return { p, u, a };
   }
   use(name, vals) {

@@ -41,7 +41,7 @@ export function testDrive(app, done) {
   const names = roads.isl.map(q => [q, factsOf(roads, q).name]).sort((a, b) => a[1].localeCompare(b[1])), pick = h('select', { 'aria-label': 'Drive to', onchange: () => { aimAt(roads.isl[+pick.value]); pick.blur(); root.focus({ preventScroll: true }); } }, h('option', { value: '' }, 'Drive to...'), names.map(([q, t]) => h('option', { value: String(q.i) }, t)));
   const sat = h('div', { class: 'dr-sat' }, map, top, h('div', { class: 'dr-foot' }, pick, count)), lcd = [h('div', null), h('div', null)], radio = h('div', { class: 'dr-lcd' }, lcd), knobs = [h('button', { type: 'button', class: 'dr-knob', title: 'Sound', 'aria-label': 'Sound', onclick: () => noise() }), h('button', { type: 'button', class: 'dr-knob', title: 'Say something else', 'aria-label': 'Say something else', onclick: () => tune(1) })];
   const rock = (id, text, key, fn, holds = true) => h('button', { type: 'button', class: 'dr-rock', 'data-id': id, title: `${text} (${key})`, 'aria-pressed': holds ? 'false' : null, onclick: fn }, h('i', { class: 'dr-lamp' }), h('img', { src: picture(SIGN[id]), alt: '' }), h('span', null, text));
-  const rocks = { tour: rock('tour', 'Self-drive', 'T', () => self(!auto)), next: rock('next', 'Next stop', 'N', () => hop(), false), view: rock('view', 'Outside', 'C', () => step(!outside)), lights: rock('lights', 'Lights', 'L', () => lamps(!lights)), sound: rock('sound', 'Sound', 'M', () => noise()), map: rock('map', 'Back to map', 'Esc', () => end(), false) }, panel = h('div', { class: 'dr-rocks', role: 'toolbar', 'aria-label': 'Switches' }, Object.values(rocks));
+  const rocks = { tour: rock('tour', 'Self-drive', 'T', () => self(!auto)), next: rock('next', 'Next stop', 'N', () => hop(), false), view: rock('view', 'Outside', 'C', () => step(!outside)), lights: rock('lights', 'Lights', 'L', () => lamps(!lights)), sound: rock('sound', 'Sound', 'M', () => noise()), map: rock('map', 'Map', 'Esc', () => end(), false) }, panel = h('div', { class: 'dr-rocks', role: 'toolbar', 'aria-label': 'Switches' }, Object.values(rocks));
   const card = h('section', { class: 'dr-card', hidden: true, onpointerdown: () => { fade = 0; } }), tab = h('button', { type: 'button', class: 'dr-tab', hidden: true, onclick: () => { away(false); fade = 0; } }), said = h('p', { class: 'dr-said', 'aria-live': 'polite' });
   const keys = [['\u2191 \u2193 \u2190 \u2192', 'Drive (or W A S D)'], ['Space', 'Handbrake'], ['T', calm ? 'Go from stop to stop' : 'Let the car drive itself'], ['N', 'Jump to the next stop'], ['Q  E', 'Look left, look right'], ['C', 'See the car from outside'], ['L  M  H', 'Lights, sound, horn'], ['R', 'Back onto the road'], ['Esc', 'Back to the map']];
   const note = h('aside', { class: 'dr-note', 'aria-label': 'How to drive' }, h('button', { type: 'button', class: 'dr-x', 'aria-label': 'Take the note off', onclick: () => { note.hidden = true; root.focus({ preventScroll: true }); } })), root = h('div', { class: 'drive', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Test drive', tabindex: '-1' }, glass, blank, cabin, lit, arrows, needles, shine, sat, radio, knobs, wheel, brake, gas, panel, card, tab, note, said);
@@ -50,7 +50,7 @@ export function testDrive(app, done) {
   /* ---------- the car's own picture ---------- */
   const sharp = () => clamp(window.devicePixelRatio || 1, 1, 2), paint = (c, a, b, fn) => { const s = sharp(); c.width = Math.max(1, Math.round(a * s)); c.height = Math.max(1, Math.round(b * s)); const x = c.getContext('2d'); x.scale(s, s); fn(x); };
   function size() {
-    if (!live) return; w = root.clientWidth || innerWidth; ht = root.clientHeight || innerHeight; if (w < 2 || ht < 2) return; P = plan(w, ht, touch, outside); root.style.setProperty('--k', String(clamp(P.k, 0.72, 1.3))); root.dataset.mode = P.mode; root.classList.toggle('outside', outside); root.classList.toggle('touch', touch); vis = outside || !engine ? ht : Math.min(ht, Math.ceil(P.top + 14 * P.k));
+    if (!live) return; w = root.clientWidth || innerWidth; ht = root.clientHeight || innerHeight; if (w < 2 || ht < 2) return; P = plan(w, ht, touch, outside); if (flat) P.mirror = null; root.style.setProperty('--k', String(clamp(P.k, 0.72, 1.3))); root.dataset.mode = P.mode; root.classList.toggle('outside', outside); root.classList.toggle('touch', touch); vis = outside ? ht : Math.min(ht, Math.ceil(P.top + 14 * P.k));
     paint(cabin, w, ht, x => paintCar(x, P, canvas)); put(cabin, { x: 0, y: 0, w, h: ht }); const dials = [P.speedo, P.tach].filter(Boolean); paint(shine, w, ht, x => dials.forEach(g => glassOver(x, g))); put(shine, { x: 0, y: 0, w, h: ht });
     paint(lit, w, ht, x => { x.beginPath(); for (const g of dials) { x.moveTo(g.x + g.r, g.y); x.arc(g.x, g.y, g.r, 0, 7); } x.clip(); x.drawImage(cabin, 0, 0, w, ht); }); put(lit, { x: 0, y: 0, w, h: ht });
     [P.speedo, P.tach].forEach((g, i) => { put(needles[i], g && { x: g.x - g.r, y: g.y - g.r, w: g.r * 2, h: g.r * 2 }); if (g) paint(needles[i], g.r * 2, g.r * 2, x => paintNeedle(x, g.r)); }); const r = P.wheel?.r; put(wheel, P.wheel && { x: P.wheel.x - r * 1.08, y: P.wheel.y - r * 1.08, w: r * 2.16, h: r * 2.16 }); if (r) paint(wheel, r * 2.16, r * 2.16, x => paintWheel(x, r, canvas));
@@ -59,7 +59,7 @@ export function testDrive(app, done) {
     card.style.left = `${P.card.x}px`; card.style.width = `${P.card.w}px`; card.style.top = P.card.top === undefined ? '' : `${P.card.top}px`; card.style.bottom = P.card.bottom === undefined ? '' : `${P.card.bottom}px`; for (const e of ['left', 'top', 'bottom']) tab.style[e] = card.style[e]; tab.style.maxWidth = card.style.width; card.style.maxHeight = `${P.card.max || Math.max(150, (outside ? P.rockers.y : P.top) - 20)}px`; lens(); drawn = 0;
   }
   /** The windscreen's own size in pixels. */
-  function lens() { const s = engine ? Math.min(window.devicePixelRatio || 1, LEVELS[level][0]) : sharp(); glass.style.width = `${w}px`; glass.style.height = `${vis}px`; if (engine) { glass.width = Math.round(w * s); glass.height = Math.round(vis * s); } else flat?.resize(w, ht, s); }
+  function lens() { const s = engine ? Math.min(window.devicePixelRatio || 1, LEVELS[level][0]) : sharp(); glass.style.width = `${w}px`; glass.style.height = `${vis}px`; if (engine) { glass.width = Math.round(w * s); glass.height = Math.round(vis * s); } else flat?.resize(w, vis, s); }
 
   /* ---------- 3D, or the map from above where there is none ---------- */
   let flat = null, slow = 0, frames = 0, was = 0, vain = 0;
@@ -68,7 +68,7 @@ export function testDrive(app, done) {
     catch (e) { console.info(`Test drive without 3D: ${e.message}`); engine = shop = tags = null; swap(); above(); }
   }
   function swap() { const g = h('canvas', { class: 'dr-view', role: 'img', 'aria-label': 'The road ahead' }); glass.replaceWith(g); glass = g; N = null; watch(); }
-  function above() { flat = new Nav(glass, view, roads); outside = true; root.classList.add('flat'); rocks.view.disabled = rocks.lights.disabled = true; size(); }
+  function above() { flat = new Nav(glass, view, roads); flat.night(lights, view.paper); root.classList.add('flat'); size(); say('This browser has no 3D graphics, so here is the road from above', 9000); }
 
   /* ---------- where the car is ---------- */
   const ground = { land: (x, y, m) => roads.land(x, y, m), get solid() { return N?.solid; }, road: (x, y) => onRoad(roads, N.near, x, y) };
@@ -104,8 +104,8 @@ export function testDrive(app, done) {
     if (auto) { auto.pilot.set(line, 9.5); auto.wait = 0; auto.done = false; auto.to = to; } else auto = { pilot: new Pilot(line, 9.5), wait: 0, done: false, to };
   }
   function aimAt(q) { goal = q || null; pick.value = goal ? String(goal.i) : ''; if (!goal) return; if (goal === here) { say(`You are at ${factsOf(roads, goal).name}`); goal = null; pick.value = ''; return; } if (auto) self(true, goal); else say(`Follow the blue line to ${factsOf(roads, goal).name}`); }
-  function step(out) { if (flat) return; outside = out; press('view', out); chase = car.a; size(); }
-  function lamps(on) { if (flat) return; lights = on; press('lights', on); root.classList.toggle('night', on); if (calm) dark = on ? 1 : 0; }
+  function step(out) { outside = out; press('view', out); chase = car.a; size(); }
+  function lamps(on) { lights = on; nav.night(on, view.paper); flat?.night(on, view.paper); drawn = 0; press('lights', on); root.classList.toggle('night', on); if (calm) dark = on ? 1 : 0; }
   function noise() { loud = !loud; try { sound ||= new Sound(); sound.on(loud); } catch { loud = false; say('This browser has no sound'); } press('sound', loud); }
 
   /* ---------- driving ---------- */
@@ -151,7 +151,7 @@ export function testDrive(app, done) {
   let last = 0, raf = 0;
   function frame(now) {
     if (!live) return; raf = requestAnimationFrame(frame); const gap = last ? now - last : 16; last = now; if (document.hidden || !P) return; const dt = clamp(gap / 1000, 0.001, 0.1);
-    drive(dt, now); if (!live) return; if (engine && !engine.gl.isContextLost()) { if (!N) look(); scene(now, dt); } else if (flat) flat.show(car, { k: clamp(Math.min(w, ht) / 90, 5, 10), route: goal ? guide(roads, car, goal).line : auto?.pilot?.pts.slice(auto.pilot.i), body: true, cars: traffic.cars }); dials(now); pace(gap);
+    drive(dt, now); if (!live) return; if (engine && !engine.gl.isContextLost()) { if (!N) look(); scene(now, dt); } else if (flat) flat.show(car, { k: clamp(Math.min(w, vis) / 60, 6, 11), route: goal ? guide(roads, car, goal).line : auto?.pilot?.pts.slice(auto.pilot.i), body: true, cars: traffic.cars }); dials(now); pace(gap);
   }
 
   /* ---------- hands and feet ---------- */
@@ -185,8 +185,10 @@ export function testDrive(app, done) {
   function end(i = -1) {
     if (!live) return; live = false; cancelAnimationFrame(raf); clearTimeout(grown.t); document.removeEventListener('keydown', key, true); document.removeEventListener('keyup', key, true); document.removeEventListener('visibilitychange', hide); window.removeEventListener('blur', quiet); window.removeEventListener('resize', grown); sizes?.disconnect(); sound?.end(); shop?.end(); tags?.end(); engine?.end(); root.remove(); done(typeof i === 'number' ? i : -1, leaving);
   }
-  jot(); watch(); document.body.append(root); document.addEventListener('keydown', key, true); document.addEventListener('keyup', key, true); document.addEventListener('visibilitychange', hide); window.addEventListener('blur', quiet); window.addEventListener('resize', grown); root.addEventListener('pointerdown', finger, true); root.addEventListener('contextmenu', e => { if (e.target.tagName === 'CANVAS') e.preventDefault(); }); sizes?.observe(root); build(); size();
+  jot(); watch(); document.body.append(root); document.addEventListener('keydown', key, true); document.addEventListener('keyup', key, true); document.addEventListener('visibilitychange', hide); window.addEventListener('blur', quiet); window.addEventListener('resize', grown); root.addEventListener('pointerdown', finger, true); root.addEventListener('contextmenu', e => { if (e.target.tagName === 'CANVAS') e.preventDefault(); }); sizes?.observe(root); size();
   // Start on the way in to the chosen project, or else to the one nearest the middle of the map as it is on the screen.
-  const chosen = roads.at.get(app.sel >= 0 ? G.repo[app.sel] : -1), near = roads.isl.reduce((a, b) => (hyp(b.x - view.cam.x, b.y - view.cam.y) - b.r < hyp(a.x - view.cam.x, a.y - view.cam.y) - a.r ? b : a)); if (app.sel >= 0) world.lit = app.sel; park(chosen || near); if (P.mode !== 'wide' || touch) away(true); root.focus({ preventScroll: true }); raf = requestAnimationFrame(frame);
+  const chosen = roads.at.get(app.sel >= 0 ? G.repo[app.sel] : -1), near = roads.isl.reduce((a, b) => (hyp(b.x - view.cam.x, b.y - view.cam.y) - b.r < hyp(a.x - view.cam.x, a.y - view.cam.y) - a.r ? b : a)); if (app.sel >= 0) world.lit = app.sel; park(chosen || near); if (P.mode !== 'wide' || touch) away(true); root.focus({ preventScroll: true }); say('Starting the engine...', 60000); raf = requestAnimationFrame(frame);
+  // The dashboard is on the screen first, because a graphics card can take a second or two to get ready.
+  requestAnimationFrame(() => requestAnimationFrame(() => { if (!live) return; until = 0; build(); size(); }));
   return { end, el: root, car, roads, get state() { return { seen: seen.size, here: here?.name, auto: !!auto, level, flat: !!flat, outside, engine }; }, self, hop, park };
 }

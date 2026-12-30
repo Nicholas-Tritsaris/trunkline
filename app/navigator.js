@@ -1,6 +1,6 @@
 import * as maplibre from "./maplibre/maplibre-gl.mjs";
 const $dom = (() => {
-const VERSION = typeof "Version 1.0 beta, build 55749" === 'undefined' ? '' : "Version 1.0 beta, build 55749";
+const VERSION = typeof "Version 1.0 beta, build 99838" === 'undefined' ? '' : "Version 1.0 beta, build 99838";
 function h(tag, attrs, ...kids) {
   const e = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs || {})) {

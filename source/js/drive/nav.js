@@ -1,5 +1,6 @@
 /** The satnav: the map itself, drawn small, with the roads of the test drive on it. Without 3D it fills the windscreen instead. */
 import { MapView } from '../map/view.js';
+import { PAPERS } from '../map/papers.js';
 import { HALF, METRES, SHORE, turn } from './roads.js';
 
 const TAU = Math.PI * 2;
@@ -8,6 +9,8 @@ export class Nav extends MapView {
   constructor(canvas, view, roads) {
     super(canvas, { icon: view.icon }); this.drive = roads; this.setGraph(view.G, view.L); Object.assign(this, { paper: view.paper, packages: view.packages, links: view.links.slice(), types: view.types.slice(), off: new Set(view.off) }); this.roads = []; this.spurs = []; this.near = [];
   }
+  /** Dark colours after dark, as a satnav has. */
+  night(on, paper) { this.paper = on ? PAPERS.blueprint : paper; this.sprites.clear(); }
   /** It is drawn when the drive asks for it and never by itself. */
   touch() { }
   drawLinks() { }
@@ -26,9 +29,9 @@ export class Nav extends MapView {
     if (body) for (const c of cars) this.auto(c, c.paint); if (body) { this.auto(car, [0.04, 0.24, 0.13]); return; }
     ctx.save(); ctx.translate(this.sx(car.x), this.sy(car.y)); ctx.rotate(car.a); ctx.fillStyle = '#e8620c'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.shadowColor = 'rgba(0,0,0,.5)'; ctx.shadowBlur = 4; ctx.beginPath(); ctx.moveTo(11, 0); ctx.lineTo(-7, 7.5); ctx.lineTo(-3.5, 0); ctx.lineTo(-7, -7.5); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
   }
-  /** A car seen from above, in its real size. */
+  /** A car seen from above, a little larger than life so that it can be found. */
   auto(c, paint) {
-    const { ctx } = this, s = Math.max(9, this.cam.k * 0.9), [r, g, b] = paint.map(v => Math.round(Math.min(1, v * 1.5 + 0.08) * 255)); ctx.save(); ctx.translate(this.sx(c.x), this.sy(c.y)); ctx.rotate(c.a); ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.roundRect(-s + 2, -s * 0.42 + 3, s * 2, s * 0.84, s * 0.25); ctx.fill();
+    const { ctx } = this, s = Math.max(11, this.cam.k * 1.15), [r, g, b] = paint.map(v => Math.round(Math.min(1, v * 1.5 + 0.08) * 255)); ctx.save(); ctx.translate(this.sx(c.x), this.sy(c.y)); ctx.rotate(c.a); ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.roundRect(-s + 2, -s * 0.42 + 3, s * 2, s * 0.84, s * 0.25); ctx.fill();
     const q = ctx.createLinearGradient(0, -s * 0.42, 0, s * 0.42); q.addColorStop(0, `rgb(${r + 40},${g + 40},${b + 40})`); q.addColorStop(0.5, `rgb(${r},${g},${b})`); q.addColorStop(1, `rgb(${r * 0.6 | 0},${g * 0.6 | 0},${b * 0.6 | 0})`); ctx.fillStyle = q; ctx.beginPath(); ctx.roundRect(-s, -s * 0.42, s * 2, s * 0.84, s * 0.25); ctx.fill(); ctx.strokeStyle = 'rgba(0,0,0,.5)'; ctx.lineWidth = 1; ctx.stroke();
     ctx.fillStyle = '#1d2a33'; ctx.beginPath(); ctx.roundRect(-s * 0.6, -s * 0.33, s * 0.95, s * 0.66, s * 0.14); ctx.fill(); ctx.fillStyle = `rgb(${r},${g},${b})`; ctx.beginPath(); ctx.roundRect(-s * 0.42, -s * 0.29, s * 0.5, s * 0.58, s * 0.1); ctx.fill(); ctx.fillStyle = '#fff6cf'; for (const v of [-0.27, 0.27]) ctx.fillRect(s * 0.92, s * v - s * 0.08, s * 0.08, s * 0.16); ctx.restore();
   }
