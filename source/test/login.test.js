@@ -2,7 +2,7 @@
 import test, { before, after } from 'node:test'; import assert from 'node:assert/strict'; import { createHash, randomBytes } from 'node:crypto';
 import { fakeGitHub } from './github.js'; import { SERVICE, startService } from './service.js';
 const OWNER = { id: 236722840, login: 'Nicholas-Tritsaris' }, ANN = { id: 11, login: 'ann', name: 'Ann' }, BOB = { id: 22, login: 'bob' }, HOME = 'https://trunkline.moe.page/app/signed-in.html'; let gh, site;
-before(async () => { gh = await fakeGitHub({ people: [OWNER, ANN, BOB], repos: [{ id: 'ann/diary', private: true, files: { 'plan.txt': 'hush' } }], installs: { ann: ['ann/diary'] } }); site = await startService(gh); });
+before(async () => { gh = await fakeGitHub({ people: [OWNER, ANN, BOB], repos: [{ id: 'ann/diary', private: true, files: { 'plan.txt': 'hush' } }], installs: { ann: ['ann/diary'] } }); site = await startService(gh, { OLD_SITE: '' }); });
 after(async () => { await site?.stop(); gh?.close(); });
 
 /** One browser: keeps cookies, and says where a press came from as browsers do. */
@@ -74,3 +74,15 @@ test('two people at once each get their own key, and signing out ends one of the
 });
 
 test('the service writes nothing about visitors to its log', () => assert.ok(!/ghu_|ann|bob|code=/.test(site.said()), site.said().slice(0, 500)));
+
+test('while Trunkline moves, a sign-in ends at the address where it began, and at no third one', async () => {
+  const first = site, OLD = 'https://old.example/gitthingy', NEW = 'https://trunkline.moe.page/app'; gh.apps.length = 0; gh.oauthOnInstall = false; gh.setupUrl = SERVICE + '/chosen'; site = await startService(gh, { OLD_SITE: OLD });
+  try {
+    const owner = browser(); assert.equal((await owner.go((await make(owner, OWNER.login)).back)).to, '/');
+    for (const [at, home] of [['trunkline.moe.page', NEW], ['old.example', OLD], ['', OLD], ['evil.example', OLD], ['trunkline.moe.page.evil.example', OLD], ['"><script>', OLD]]) for (const step of [1, 2]) {
+      const b = browser(), p = pair(), page = await b.go('/in?' + new URLSearchParams({ c: p.c, n: p.n, at })); assert.ok(page.text.includes(`name="at" value="${new URL(home).host}"`) && !page.text.includes('evil.example'), at); assert.ok(page.headers.get('content-security-policy').includes(`https://github.com ${new URL(home).origin};`));
+      let to = (await b.go('/go', { method: 'POST', body: new URLSearchParams({ c: p.c, n: p.n, at, step }).toString() })).to; if (step === 1) delete gh.installs.ann, to = (await b.go(await install(to, 'ann', ['ann/diary']))).to;
+      const end = (await b.go(await approve(to, 'ann'))).to; assert.ok(end.startsWith(home + '/signed-in.html#'), `${at} ended at ${end}`); const t = Object.fromEntries(new URLSearchParams(end.split('#')[1])); assert.equal(t.n, p.n); assert.equal((await swap(b, t.t, p.verifier)).status, 200);
+    }
+  } finally { await site.stop(); site = first; }
+});

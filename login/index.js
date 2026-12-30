@@ -52,8 +52,10 @@ function page(env, title, body, { status = 200, forms = "'none'", set = '' } = {
 }
 /** Trunkline's front page. SITE is the folder beside it, with signed-in.html and the pictures. */
 const startOf = site => new URL('/', site).href;
+/** Trunkline has moved. While OLD_SITE is set, a sign-in can finish at either address, and the page says at which one it is. One that says nothing is the old one. No other address is ever used. */
+const siteOf = (env, at) => [env.SITE, env.OLD_SITE].find(s => s && new URL(s).host === at) || env.OLD_SITE || env.SITE;
 /** The one way out for a finished sign-in: Trunkline's own page. The part after # is not sent to any server. */
-const home = (env, values, ...set) => goTo(`${env.SITE}/signed-in.html#${new URLSearchParams(values)}`, ...set);
+const home = (site, values, ...set) => goTo(`${site}/signed-in.html#${new URLSearchParams(values)}`, ...set);
 const say = (env, title, text, status = 400) => page(env, title, `<h1>${esc(title)}</h1><p>${esc(text)}</p>`, { status });
 
 /** A press on one of this service's own buttons. A form on another site carries that site's name here. */
@@ -101,22 +103,22 @@ async function created(req, url, env) {
 /* ---------- signing in ---------- */
 const PRINT = /^[\w-]{43}$/, TAB = /^[\w-]{16,64}$/;
 async function start(req, url, env) {
-  const c = url.searchParams.get('c') || '', n = url.searchParams.get('n') || '', before = cookieOf(req, CHOSE) === '1'; if (!PRINT.test(c) || !TAB.test(n)) return goTo(startOf(env.SITE)); if (!(await appOf(env))) return say(env, 'Not switched on yet', 'The GitHub login is not ready. A pasted token works in the meantime.', 503);
+  const c = url.searchParams.get('c') || '', n = url.searchParams.get('n') || '', before = cookieOf(req, CHOSE) === '1', site = siteOf(env, url.searchParams.get('at')), at = new URL(site).host; if (!PRINT.test(c) || !TAB.test(n)) return goTo(startOf(env.SITE)); if (!(await appOf(env))) return say(env, 'Not switched on yet', 'The GitHub login is not ready. A pasted token works in the meantime.', 503);
   // Somebody who has the app already sees its settings on GitHub instead of an Install button, and GitHub does not send them on from there.
   const again = !before && (await unseal(key, 'going', cookieOf(req, GOING)))?.step === 1, steps = before ? '<li class="done"><strong>Choose your repositories</strong>Done before in this browser. Trunkline has a button to change them.</li><li><strong>Authorize Trunkline</strong>GitHub lets you straight in if you have approved it before.</li>'
     : '<li><strong>Choose your repositories</strong>GitHub asks which ones Trunkline may read. Pick <b>All repositories</b>, or only some, then press the green button.</li><li><strong>Authorize Trunkline</strong>That signs you in. Trunkline only reads. GitHub has no read-only choice for gists, so its page may mention writing them.</li>';
-  return page(env, 'Sign in to Trunkline', `<h1>Sign in to Trunkline</h1><form method="post" action="/go"><input type="hidden" name="c" value="${c}"><input type="hidden" name="n" value="${n}"><ol class="way">${steps}</ol>${again ? '<p class="good">Did GitHub show Trunkline Map as installed already? Then step 1 is done. Press the second button.</p>' : ''}<button name="step" value="${before ? 2 : 1}" autofocus>Continue to GitHub</button>${before ? '' : '<button name="step" value="2" class="plain">I did step 1 before, go to step 2</button>'}</form><p class="small">This signs in the Trunkline page at ${esc(new URL(env.SITE).host)}. If you did not press Sign in with GitHub there, close this window.</p>`, { forms: `'self' ${WEB} ${new URL(env.SITE).origin}` });
+  return page(env, 'Sign in to Trunkline', `<h1>Sign in to Trunkline</h1><form method="post" action="/go"><input type="hidden" name="c" value="${c}"><input type="hidden" name="n" value="${n}"><input type="hidden" name="at" value="${at}"><ol class="way">${steps}</ol>${again ? '<p class="good">Did GitHub show Trunkline Map as installed already? Then step 1 is done. Press the second button.</p>' : ''}<button name="step" value="${before ? 2 : 1}" autofocus>Continue to GitHub</button>${before ? '' : '<button name="step" value="2" class="plain">I did step 1 before, go to step 2</button>'}</form><p class="small">This signs in the Trunkline page at ${esc(at)}. If you did not press Sign in with GitHub there, close this window.</p>`, { forms: `'self' ${WEB} ${new URL(site).origin}` });
 }
 async function go(req, url, env) {
-  const f = new URLSearchParams((await req.text()).slice(0, 1000)), c = f.get('c') || '', n = f.get('n') || '', app = await appOf(env); if (!ours(req, url) || !PRINT.test(c) || !TAB.test(n) || !app) return say(env, 'That did not work', 'Close this window and press Sign in with GitHub again.', 403);
-  if (f.get('step') !== '1') return authorize(app, url, { c, n }, remember());
-  const state = random(); return goTo(`${WEB}/apps/${app.slug}/installations/new?${new URLSearchParams({ state })}`, cookie(GOING, await seal(key, 'going', { state, c, n, step: 1 }, 1800), 1800));
+  const f = new URLSearchParams((await req.text()).slice(0, 1000)), c = f.get('c') || '', n = f.get('n') || '', at = new URL(siteOf(env, f.get('at'))).host, app = await appOf(env); if (!ours(req, url) || !PRINT.test(c) || !TAB.test(n) || !app) return say(env, 'That did not work', 'Close this window and press Sign in with GitHub again.', 403);
+  if (f.get('step') !== '1') return authorize(app, url, { c, n, at }, remember());
+  const state = random(); return goTo(`${WEB}/apps/${app.slug}/installations/new?${new URLSearchParams({ state })}`, cookie(GOING, await seal(key, 'going', { state, c, n, at, step: 1 }, 1800), 1800));
 }
 /** Says only that step 1 has been done in this browser, so that the next sign-in can leave it out. */
 const remember = () => cookie(CHOSE, '1', 31536000);
 /** Step 2. offline_access makes the key end by itself after 8 hours, however the app is set up. GitHub Apps have no other scopes. */
-async function authorize(app, url, { c, n }, ...set) {
-  const state = random(); return goTo(`${WEB}/login/oauth/authorize?${new URLSearchParams({ client_id: app.clientId, redirect_uri: `${url.origin}/back`, state, code_challenge: c, code_challenge_method: 'S256', scope: 'offline_access' })}`, cookie(GOING, await seal(key, 'going', { state, c, n, step: 2 }, 600), 600), ...set);
+async function authorize(app, url, { c, n, at }, ...set) {
+  const state = random(); return goTo(`${WEB}/login/oauth/authorize?${new URLSearchParams({ client_id: app.clientId, redirect_uri: `${url.origin}/back`, state, code_challenge: c, code_challenge_method: 'S256', scope: 'offline_access' })}`, cookie(GOING, await seal(key, 'going', { state, c, n, at, step: 2 }, 600), 600), ...set);
 }
 /**
  * The way back from GitHub, for both steps. After step 1 it is /chosen or /back, depending on the app's settings.
@@ -125,12 +127,12 @@ async function authorize(app, url, { c, n }, ...set) {
 async function back(req, url, env) {
   const app = await appOf(env), q = url.searchParams, state = q.get('state'), going = app && await unseal(key, 'going', cookieOf(req, GOING)), mine = !!going && await same(going.state, state), done = cookie(GOING, '', 0);
   // The state must match the one this same browser was given a moment ago, when somebody pressed Continue in it.
-  if (mine && q.get('error')) return home(env, { n: going.n, e: q.get('error') === 'access_denied' ? 'cancelled' : 'failed' }, done);
-  if (mine && going.step === 2) return home(env, /^[\w-]{8,200}$/.test(q.get('code') || '') ? { n: going.n, t: await seal(key, 'ticket', { code: q.get('code'), c: going.c }, 300) } : { n: going.n, e: 'failed' }, done);
+  if (mine && q.get('error')) return home(siteOf(env, going.at), { n: going.n, e: q.get('error') === 'access_denied' ? 'cancelled' : 'failed' }, done);
+  if (mine && going.step === 2) return home(siteOf(env, going.at), /^[\w-]{8,200}$/.test(q.get('code') || '') ? { n: going.n, t: await seal(key, 'ticket', { code: q.get('code'), c: going.c }, 300) } : { n: going.n, e: 'failed' }, done);
   if (!mine && url.pathname === '/back' && !q.has('setup_action') && !q.has('installation_id')) return say(env, 'That sign-in has run out', 'Close this window and press Sign in with GitHub again.');
   // An organisation's member can only ask its owner, so then nothing has been chosen yet.
   const asked = q.get('setup_action') === 'request', set = asked ? '' : remember(); if (going?.step === 1 && (mine || !state)) return authorize(app, url, going, set);
-  return home(env, { chosen: asked ? 'asked' : 'yes' }, set);
+  return home(siteOf(env), { chosen: asked ? 'asked' : 'yes' }, set);
 }
 
 /* ---------- requests from the Trunkline page ---------- */

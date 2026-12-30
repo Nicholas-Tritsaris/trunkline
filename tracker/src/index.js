@@ -56,7 +56,8 @@ function log(req, url, env, ctx) {
 }
 
 /* ---------- /collect ---------- */
-const POSTS = { ...CORS, 'access-control-allow-methods': 'POST, OPTIONS', 'access-control-allow-headers': 'content-type' }, MOST = 8192;
+/** Trunkline was at the second address until it moved. While somebody may still have that page open, its visits count too. */
+const FROM = [SITE, 'https://blocksco.moe.page'], POSTS = { ...CORS, 'access-control-allow-methods': 'POST, OPTIONS', 'access-control-allow-headers': 'content-type' }, MOST = 8192;
 /**
  * The only things the page may send (source/trunkline-extra.js), in the order they are kept. A number is the longest
  * text allowed, NUMBER and YESNO are what they say. Everything else is dropped. What a browser did not tell is kept as null.
@@ -77,7 +78,7 @@ async function collect(req, url, env, ctx) {
   if (req.method !== 'POST') return new Response('Method not allowed', { status: 405, headers: { ...POSTS, allow: 'POST, OPTIONS' } });
   const ok = new Response('ok', { headers: { ...POSTS, 'content-type': 'text/plain; charset=utf-8' } }), h = req.headers;
   // Browsers always say which site a request like this comes from, so other sites cannot add their visitors to this count.
-  if (refuses(h) || h.get('origin') !== SITE) return ok;
+  if (refuses(h) || !FROM.includes(h.get('origin'))) return ok;
   let sent; try { sent = JSON.parse(await small(req)); } catch { } if (!sent || typeof sent !== 'object' || Array.isArray(sent)) return ok;
   const data = Object.fromEntries(Object.entries(FIELDS).map(([name, kind]) => [name, Object.hasOwn(sent, name) ? fit(sent[name], kind) : null])), ts = new Date().toISOString(), ip = addressOf(h), place = placeOf(req.cf);
   Object.assign(data, { page: pathOf(data.page), referer: siteOf(data.referer), fingerprint: /^[0-9a-z]{7}$/.test(data.fingerprint) ? data.fingerprint : null, datetime: ts, ip, ...place });
