@@ -9,8 +9,8 @@
   // Request logs would show who signs in and when, so none are kept.
   "observability": { "enabled": false },
   // Only a GitHub App made by this account can switch the login on. OWNER_ID is the account's number, which never changes hands.
-  // SITE is where a finished sign-in is sent. OLD_SITE is where Trunkline was before it moved. It goes once nobody needs it.
-  "vars": { "OWNER": "Nicholas-Tritsaris", "OWNER_ID": "236722840", "SITE": "https://trunkline.moe.page/app", "OLD_SITE": "https://blocksco.moe.page/gitthingy" },
+  // SITE is the one place a finished sign-in is ever sent to.
+  "vars": { "OWNER": "Nicholas-Tritsaris", "OWNER_ID": "236722840", "SITE": "https://trunkline.moe.page/app" },
   "durable_objects": { "bindings": [{ "name": "VAULT", "class_name": "Vault" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Vault"] }]
 }

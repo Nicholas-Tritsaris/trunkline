@@ -18,7 +18,7 @@ export async function service() {
 }
 /** Opens the small window. False when the browser would not. */
 export function openLogin() {
-  if (!next) return false; const { verifier, tab, print } = next, w = window.open(`${LOGIN}/in?${new URLSearchParams({ c: print, n: tab, at: location.host })}`, '_blank', 'popup,width=600,height=760'); if (!w) return false;
+  if (!next) return false; const { verifier, tab, print } = next, w = window.open(`${LOGIN}/in?${new URLSearchParams({ c: print, n: tab })}`, '_blank', 'popup,width=600,height=760'); if (!w) return false;
   started.set(tab, verifier); next = null; prepare(); return true;
 }
 export const isOurs = tab => started.has(tab);
