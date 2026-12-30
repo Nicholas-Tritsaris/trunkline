@@ -118,7 +118,7 @@ const NOTES = {
   over: ['Signed out', ['Your sign-in has ended. It lasts 8 hours, or until you take it back on GitHub. Sign in again to carry on.']],
   ended: ['Signed out', ['GitHub no longer accepts that token. It may have run out or been deleted. Make a new one to carry on.']],
 };
-// Every other page at this address shares its storage and could look into this one, so Trunkline only runs inside the sealed frame that gitthingy.html gives it.
-if (self.origin !== 'null') location.replace('../gitthingy.html');
+// The page outside loads visit counters, and scripts there could look into this one, so Trunkline only runs inside the sealed frame that index.html gives it.
+if (self.origin !== 'null') location.replace('../');
 else start().catch(e => { console.error(e); document.body.prepend(h('p', { class: 'crash' }, 'Trunkline could not start: ' + e.message)); });
 /* global __TEST__ */ if (__TEST__) window.trunkline = { get desk() { return desk; }, state };

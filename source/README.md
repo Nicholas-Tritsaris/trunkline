@@ -2,20 +2,20 @@
 
 One map of a whole GitHub account. Every repository and gist is an island, folders are districts, files are tiles, and the roads between them are the links Trunkline finds in the code: imports, page and asset loads, shared packages, repositories that depend on each other, sites that link to each other, and files copied from one place to another.
 
-It is one page, https://blocksco.moe.page/gitthingy.html. Visitors press **Sign in with GitHub** to map their own account and choose on GitHub which private repositories it may read. They can also paste a read-only token, or type any account name to map its public work. Code goes from GitHub straight to the visitor's browser.
+It is one page, https://trunkline.moe.page/index.html. Visitors press **Sign in with GitHub** to map their own account and choose on GitHub which private repositories it may read. They can also paste a read-only token, or type any account name to map its public work. Code goes from GitHub straight to the visitor's browser.
 
 The button needs one small service, `../login`, which runs on Cloudflare. Everything else works without it.
 
 ## Changing it
 
-1. Change the files in this folder. Never edit `../app.js`, `../app.css`, `../app.html`, `../signed-in.html`, `../trunkline-extra.js` or `../../gitthingy.html` by hand, because the next build writes over them.
+1. Change the files in this folder. Never edit `../index.html` or the pages in `../app` by hand, because the next build writes over them.
 2. `npm install` once, then `npm test`.
 3. `npm run build`. This puts the page together and gives it a new build number.
 4. Commit each change on its own, with a message that says what changed. GitHub Pages puts the main branch online within a few minutes.
 
 ### The address
 
-The page's address is written once, as `SITE` in `wrangler.jsonc` in the top folder. The build and the login service both read it there. The build passes it on to the visit counter, in `../workers/tracker/src/site.js`. To move the page, change it, build, and push. Then change the homepage in the GitHub App's settings, and the site's address in Clarity, PostHog and Google Analytics. The app's callback addresses are the login service's own and stay.
+The page's address is written once, as `SITE` in `../login/wrangler.jsonc`. The build and the login service both read it there. The build passes it on to the visit counter, in `../tracker/src/site.js`. To move the page, change it, build, and push. Then change the homepage in the GitHub App's settings, and the site's address in Clarity, PostHog and Google Analytics. The app's callback addresses are the login service's own and stay.
 
 ### The version number
 
@@ -35,7 +35,7 @@ GitHub finishes a sign-in only for somebody who holds the app's secret, and a pa
 
 Somebody who has done step 1 in the same browser goes straight to step 2, and the second button in the window does the same for everybody else. What GitHub sends back after step 1, a code included, is never used. It only leads on to step 2, which asks for a code of its own, so that every key is tied to the page that asked for it and always ends after 8 hours.
 
-**Settings.** `wrangler.jsonc` in the top folder tells Cloudflare what to run: a Worker called `blocksco`, on Nicholas-Tritsaris's Cloudflare account, rebuilt on every push to main. It has nothing to do with the Block's Co site, which stays on GitHub Pages. `login.json` holds the service's address for the page. Leave the address empty and the button is gone.
+**Settings.** `../login/wrangler.jsonc` tells Cloudflare what to run: a Worker called `blocksco`, on Nicholas-Tritsaris's Cloudflare account, rebuilt on every push to main. The name is from when Trunkline was part of the Block's Co repository. It stays, because the GitHub App and the page know the service by its address. `login.json` holds the service's address for the page. Leave the address empty and the button is gone.
 
 **The GitHub App.** The service's own front page makes it, in one press, and keeps its secret in a private store on Cloudflare. Only the GitHub account in `OWNER_ID` can do that. If the app is ever deleted, open the front page and choose "set it up again". Its setting **Request user authorization (OAuth) during installation** makes both steps one press on GitHub. The service works with it on or off. With it on, GitHub returns people to `/back` after step 1, and with it off to the setup address, `/chosen`. The first callback address has to be `/back`.
 
@@ -45,18 +45,18 @@ If the service is down or not switched on, the page shows no button and works wi
 
 ## Counting visits
 
-`visits.html` holds the visit counters, Microsoft Clarity, PostHog and Google Tag Manager, and `visits.json` their names for this page. These names are made to be public. The build puts them on the outer page, `gitthingy.html`, and only there. That page holds nothing but the sealed frame, so Clarity records an empty page and none of them can see a token, a name, a repository or any code.
+`visits.html` holds the visit counters, Microsoft Clarity, PostHog and Google Tag Manager, and `visits.json` their names for this page. These names are made to be public. The build puts them on the outer page, `index.html`, and only there. That page holds nothing but the sealed frame, so Clarity records an empty page and none of them can see a token, a name, a repository or any code.
 
 - The sealed page may say that one of five things was done, like "Made a map". The outer page passes on those five phrases and nothing else.
 - They get no cookies or storage, and do not run at all for a browser that asks not to be tracked. The page's address is cut down to its `utm_` words before they start, and the page somebody came from to its site.
-- PostHog's recording, clicks, heatmaps, errors and surveys are off in the code, and the rules at the top of `gitthingy.html` keep out the scripts they need. Switching them on at PostHog changes nothing here.
+- PostHog's recording, clicks, heatmaps, errors and surveys are off in the code, and the rules at the top of `index.html` keep out the scripts they need. Switching them on at PostHog changes nothing here.
 - Google Tag Manager can load other scripts whenever its container is changed at Google. So it runs in `google.html`, an empty hidden frame that cannot reach the outer page, the sealed frame or the sign-in window, and the rules there let it load and send to Google Analytics only. Another kind of tag added in the container will not run. To allow one, add its addresses to `GOOGLE` in `build.mjs` and describe it on the privacy page. Google's advertising features are off.
 - Never add them to `app.html`, `signed-in.html` or `../login`. A test checks that.
 - The privacy page and the line at the foot of the start page describe all three. Change them together. Empty the names in `visits.json` and the counters and those words are gone.
 
 ### Trunkline's own counter
 
-`../workers/tracker` is a counter of its own, with a private dashboard, and its README says how it works. The build picks the dashboard's look out of `css/trunkline.css` and `../img`, so it follows Trunkline's (`SHARED` and `PICTURES` in `build.mjs`). It counts only people who press **Agree** in the box that opens over the page on their first visit. `tracker.html` is that box, drawn like an iOS 6 alert, on the outer page and only there. Disagree, Escape and a phone's back button all mean no. Its Privacy link opens the privacy page inside the sealed frame, and the frame says when that page is closed, so the box can come back. The answer is `yes` or `no` in a cookie, `trunkline_consent`. Anybody with the older answer `granted` agreed to a shorter list and is asked again. If the list ever grows again, change the word once more.
+`../tracker` is a counter of its own, with a private dashboard, and its README says how it works. The build picks the dashboard's look out of `css/trunkline.css` and `../app/img`, so it follows Trunkline's (`SHARED` and `PICTURES` in `build.mjs`). It counts only people who press **Agree** in the box that opens over the page on their first visit. `tracker.html` is that box, drawn like an iOS 6 alert, on the outer page and only there. Disagree, Escape and a phone's back button all mean no. Its Privacy link opens the privacy page inside the sealed frame, and the frame says when that page is closed, so the box can come back. The answer is `yes` or `no` in a cookie, `trunkline_consent`. Anybody with the older answer `granted` agreed to a shorter list and is asked again. If the list ever grows again, change the word once more.
 
 `trunkline-extra.js` finds out what is sent about the device, after **Agree** and never before, and is loaded in the head of the outer page. One opening is one visit: that file sends it, and `tracker.html` sends a short one itself only if the file did not load. The box, `trunkline-extra.js`, `FIELDS` in the counter and the privacy page (`js/site.js`) have to say the same. Change them together.
 
@@ -64,7 +64,7 @@ If the service is down or not switched on, the page shows no button and works wi
 
 ## How tokens are kept safe
 
-- The other pages at blocksco.moe.page share an address with this one, and one of them loads a script from another company. So `gitthingy.html` only holds a frame with `sandbox` and **without** `allow-same-origin`. Trunkline then runs in an origin of its own, and no other page can read its memory, its contents or its storage. Never add `allow-same-origin`. Opened outside that frame, `app.html` refuses to start.
+- The outer page, `../index.html`, loads the visit counters of other companies. So all it holds is a frame with `sandbox` and **without** `allow-same-origin`. Trunkline then runs in an origin of its own, and nothing outside can read its memory, its contents or its storage. Never add `allow-same-origin`. Opened outside that frame, `app.html` refuses to start.
 - The token, or the key from the GitHub button, is held in one variable. It is never written to storage, to an address or to the page, and it goes when the page is closed, reloaded or signed out of.
 - The rules at the top of `app.html` let the page talk to `api.github.com`, `raw.githubusercontent.com` and the login service, and to nothing else. A pasted token goes to the first and nowhere else. The key from the GitHub button goes there too, and back to the login service once, to be cancelled when somebody signs out.
 - The link on the start page opens GitHub's form for a fine-grained token with one permission filled in, Contents, read only, for 30 days.
@@ -105,7 +105,7 @@ It reads JavaScript, TypeScript, Vue, Svelte, Astro, HTML, CSS and Sass, Python,
 - `shell.html` and `app.html` are the outer page and the sealed one. `build.mjs` puts everything together.
 - `core/` finds the links: `scan.js` reads one file, `analyse.js` resolves links inside one repository, `unify.js` joins all repositories into one graph, `layout.js` places it.
 - `js/github.js` is everything said to GitHub. `js/login.js` is the page's side of the GitHub button, `signed-in.html` is where its small window ends, and `../login/` is the service on Cloudflare. `js/reader.js` runs in the background and reads one repository at a time. `js/map/` draws the map on a canvas, and the rest of `js/` holds the panels, menus and dialogs. `css/trunkline.css` holds the whole look.
-- `../img/` has the pictures. `data/sample.json` is the map on the start page, made by `tools/make-sample.mjs`.
+- `../app/img/` has the pictures. `data/sample.json` is the map on the start page, made by `tools/make-sample.mjs`.
 - `test/github.js` stands in for GitHub, and `test/service.js` runs the login service in Cloudflare's own runtime, so the tests need no account at either.
 
 ## Credits

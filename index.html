@@ -2,22 +2,22 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<!-- Made by gitthingy/source/build.mjs. Change the source, not this file.
-     The other pages at this address share its storage and could look into this page. Trunkline takes people's
+<!-- Made by source/build.mjs. Change the source, not this file.
+     This page loads the visit counters, and a script here can read everything around it. Trunkline takes people's
      GitHub tokens, so it runs in a sealed frame: "sandbox" without allow-same-origin puts it in an origin of its
-     own that no other page can read. Never add allow-same-origin here. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; frame-src https://blocksco.moe.page/gitthingy/app.html https://blocksco.moe.page/gitthingy/google.html; script-src 'sha256-N771DGwLXKNJNZECUvQYLeGpe2b9VbbXbOjqqTA4O0g=' 'sha256-Mi2jphK9QcVotAu2q2LL6g0IQFdl/9MeU+L3mECbaPw=' 'sha256-vz2MBtq1y0Pa9s7wH0M09l3uyIltwQA3GHyK0m9kS9M=' https://www.clarity.ms https://scripts.clarity.ms https://eu-assets.i.posthog.com/static/array.js https://blocksco.moe.page/gitthingy/trunkline-extra.js; connect-src https://*.clarity.ms https://eu.i.posthog.com https://blocksco-tracker.nicholas-tritsaris13.workers.dev; style-src 'sha256-8K3ptYrJ1pcvseuTzkU68IvtGB9FEWOwuqoZEy9riHQ=' 'sha256-YRuLnRTlsYVmDZ66+T5dXl/7o+A61j9pvaAgyvsthNM='; img-src https://blocksco.moe.page/gitthingy/img/; base-uri 'none'; form-action 'none'">
+     own that nothing out here can read. Never add allow-same-origin here. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; frame-src https://trunkline.moe.page/app/app.html https://trunkline.moe.page/app/google.html; script-src 'sha256-N771DGwLXKNJNZECUvQYLeGpe2b9VbbXbOjqqTA4O0g=' 'sha256-FJBrKretqP1ovv+7PbKEiJiLXIzSC9Nc4ngISlX3W4k=' 'sha256-TFt5SpWGszTA03JKFvLosOh0zHUTjKoagGjjECvXZJU=' https://www.clarity.ms https://scripts.clarity.ms https://eu-assets.i.posthog.com/static/array.js https://trunkline.moe.page/app/trunkline-extra.js; connect-src https://*.clarity.ms https://eu.i.posthog.com https://blocksco-tracker.nicholas-tritsaris13.workers.dev; style-src 'sha256-8K3ptYrJ1pcvseuTzkU68IvtGB9FEWOwuqoZEy9riHQ=' 'sha256-YRuLnRTlsYVmDZ66+T5dXl/7o+A61j9pvaAgyvsthNM='; img-src https://trunkline.moe.page/app/img/; base-uri 'none'; form-action 'none'">
 <title>Trunkline: your whole GitHub account on one map</title>
 <meta name="description" content="One road map of every repository, folder, file and link in a GitHub account. Runs in your browser and keeps none of your code.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#1c6e40">
-<link rel="icon" href="gitthingy/img/logo.svg" type="image/svg+xml">
+<link rel="icon" href="app/img/logo.svg" type="image/svg+xml">
 <style>html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:#d6dce0;font:13px/1.5 Tahoma,Verdana,sans-serif}iframe{position:fixed;top:0;left:0;width:100%;height:100%;border:0}p{padding:20px}</style>
-<script defer src="gitthingy/trunkline-extra.js?v=51714"></script>
+<script defer src="app/trunkline-extra.js?v=21904"></script>
 </head>
 <body>
 <noscript><p>Trunkline draws its map with JavaScript. Switch JavaScript on for this page to use it.</p></noscript>
-<iframe title="Trunkline" src="gitthingy/app.html?v=51714" sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads" allow="clipboard-write *" referrerpolicy="no-referrer"></iframe>
+<iframe title="Trunkline" src="app/app.html?v=21904" sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads" allow="clipboard-write *" referrerpolicy="no-referrer"></iframe>
 <script>
 // The sealed page cannot hear the sign-in window by itself, so this passes its message in, and the answer back out.
 const frame = document.querySelector('iframe'), line = new BroadcastChannel('trunkline sign-in');
@@ -29,7 +29,7 @@ addEventListener('message', e => { if (e.source === frame.contentWindow && e.dat
 // name, repository or line of code ever reaches this page. Never add them to app.html, to signed-in.html or to the login service.
 // None runs for somebody whose browser asks sites not to track them.
 if (!navigator.globalPrivacyControl && navigator.doNotTrack !== '1') {
-    // They get no cookies and no storage, so they cannot recognise anybody, and those of the Block's Co site are left alone. The rules at
+    // They get no cookies and no storage, so they cannot recognise anybody, and Trunkline's own answer cookie is left alone. The rules at
     // the top of this page also keep out the picture Clarity asks for, which sets advertising cookies, and every PostHog script but the first.
     for (const [on, name] of [[document, 'cookie'], [window, 'sessionStorage'], [window, 'localStorage']]) Object.defineProperty(on, name, { get: () => '', set: () => { } });
     // Of the page somebody came from they get the site alone, and of this page's address only the utm_ words that say which post it was in.
@@ -60,7 +60,7 @@ if (!navigator.globalPrivacyControl && navigator.doNotTrack !== '1') {
 
     // Google Tag Manager can load other scripts at any time, so it does not run on this page at all. It gets an empty frame of its own (google.html).
     const google = document.createElement('iframe'); google.hidden = true; google.title = 'Visit count'; google.setAttribute('sandbox', 'allow-scripts'); google.referrerPolicy = 'no-referrer';
-    google.src = 'gitthingy/google.html?v=51714#' + new URLSearchParams({ page: location.href, from: document.referrer }); document.body.append(google);
+    google.src = 'app/google.html?v=21904#' + new URLSearchParams({ page: location.href, from: document.referrer }); document.body.append(google);
 
     // The sealed page may say that one of these five things was done. Nothing else gets through, so nothing private can.
     const DONE = { github: 'Signed in with GitHub', token: 'Signed in with a token', public: 'Looked up a public account', map: 'Made a map', sample: 'Opened the sample map' };
@@ -89,7 +89,7 @@ if (!navigator.globalPrivacyControl && navigator.doNotTrack !== '1') {
 <div class="ask-keys"><button type="button">Disagree</button><button type="button">Agree</button></div>
 </dialog>
 <script>
-// Trunkline's own visit counter (workers/tracker), and the box that asks first. Like the other counters it runs out here and never
+// Trunkline's own visit counter (../tracker), and the box that asks first. Like the other counters it runs out here and never
 // in app.html. It sends nothing unless somebody pressed Agree, and does not even ask a browser that asks sites not to track it.
 (() => {
     if (navigator.globalPrivacyControl === true || navigator.doNotTrack === '1' || window.doNotTrack === '1') return;

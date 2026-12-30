@@ -1,6 +1,6 @@
 {
   // For Cloudflare. It runs Trunkline's own visit counter and its dashboard, and nothing else.
-  // The GitHub login of Trunkline is another Worker, set up in the top folder's wrangler.jsonc. The two share nothing.
+  // The GitHub login of Trunkline is another Worker, in ../login. The two share nothing.
   "name": "blocksco-tracker",
   "main": "src/index.js",
   "compatibility_date": "2025-01-01",

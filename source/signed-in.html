@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<!-- Made by gitthingy/source/build.mjs. Change the source, not this file.
+<!-- Made by source/build.mjs. Change the source, not this file.
      The small sign-in window ends here. It hands what is after the # to the open Trunkline page and closes. -->
 <meta http-equiv="Content-Security-Policy" content="{{RULES}}">
 <meta name="referrer" content="no-referrer">
@@ -21,7 +21,7 @@ history.replaceState(null, '', location.pathname);
 let heard = false;
 line.onmessage = e => { if (e.data && e.data.heard === id) { heard = true; say.textContent = 'Done. You can close this window and go back to Trunkline.'; window.close(); } };
 line.postMessage({ id, tab: q.get('n') || '', ticket: q.get('t') || '', trouble: q.get('e') || '', chosen });
-setTimeout(() => { if (heard) return; const a = document.createElement('a'); a.href = '../gitthingy.html'; a.textContent = 'Open Trunkline'; say.replaceChildren(chosen === 'asked' ? 'GitHub has asked the owner of the organisation. ' : chosen ? 'Your repositories are chosen. Sign in on the Trunkline page to see them. ' : 'The Trunkline page that started this is no longer open. ', a); }, 4000);
+setTimeout(() => { if (heard) return; const a = document.createElement('a'); a.href = '../'; a.textContent = 'Open Trunkline'; say.replaceChildren(chosen === 'asked' ? 'GitHub has asked the owner of the organisation. ' : chosen ? 'Your repositories are chosen. Sign in on the Trunkline page to see them. ' : 'The Trunkline page that started this is no longer open. ', a); }, 4000);
 </script>
 </body>
 </html>

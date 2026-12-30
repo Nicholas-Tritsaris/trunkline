@@ -1,7 +1,7 @@
 // The part of Trunkline's own visit counter that describes the device. Made by source/build.mjs from source/trunkline-extra.js.
 // It runs on the outer page and never in app.html, so it cannot see a token, a repository or a map. Loading it does nothing: it waits
 // until tracker.html calls it, which happens only after somebody pressed Agree. It asks for no camera, microphone, motion or payment.
-// What a browser does not tell is sent as null. The privacy page lists all of this (js/site.js) and workers/tracker saves it. Change the three together.
+// What a browser does not tell is sent as null. The privacy page lists all of this (js/site.js) and ../tracker saves it. Change the three together.
 (() => {
     const TO = '{{ADDRESS}}/collect';
     // visits.html hides this page's cookies and most of its referrer from the other counters. This reads the real ones.

@@ -14,7 +14,7 @@
  * dashboard as text, never as HTML.
  */
 import { DurableObject } from 'cloudflare:workers';
-import { random, same, sha256 } from '../../../login/seal.js';
+import { random, same, sha256 } from '../../login/seal.js';
 import { DASHBOARD, esc, page } from './pages.js';
 import { SITE } from './site.js';
 
@@ -58,7 +58,7 @@ function log(req, url, env, ctx) {
 /* ---------- /collect ---------- */
 const POSTS = { ...CORS, 'access-control-allow-methods': 'POST, OPTIONS', 'access-control-allow-headers': 'content-type' }, MOST = 8192;
 /**
- * The only things the page may send (gitthingy/source/trunkline-extra.js), in the order they are kept. A number is the longest
+ * The only things the page may send (source/trunkline-extra.js), in the order they are kept. A number is the longest
  * text allowed, NUMBER and YESNO are what they say. Everything else is dropped. What a browser did not tell is kept as null.
  */
 const NUMBER = 'number', YESNO = 'boolean', FIELDS = {
@@ -140,7 +140,7 @@ async function cancel(app, token) {
 
 /* ---------- the owner's page: makes the GitHub App ---------- */
 /** The form GitHub shows, filled in. No permissions at all: the app can learn who signed in and nothing more. It has to be public, or GitHub lets only its owner use it. */
-const manifest = (me, name) => ({ name, url: `${SITE}/gitthingy.html`, description: 'Opens the visit counter of Trunkline for the people who run it. It learns your account name and nothing else.', public: true, redirect_url: `${me}/dashboard/created`, callback_urls: [`${me}/dashboard/back`], hook_attributes: { url: `${me}/none`, active: false }, default_events: [], default_permissions: {} });
+const manifest = (me, name) => ({ name, url: `${SITE}/`, description: 'Opens the visit counter of Trunkline for the people who run it. It learns your account name and nothing else.', public: true, redirect_url: `${me}/dashboard/created`, callback_urls: [`${me}/dashboard/back`], hook_attributes: { url: `${me}/none`, active: false }, default_events: [], default_permissions: {} });
 async function setup(url, env, { note = '', name = NAME, status = 200 } = {}) {
   const app = await vault(env).app(), state = random(), owner = esc(env.OWNER), form = (text, main = '') => `<form method="post" action="${WEB}/settings/apps/new?state=${state}"><input type="hidden" name="manifest" value="${esc(JSON.stringify(manifest(url.origin, name)))}"><button class="btn${main}">${text}</button></form>`, more = { status, forms: WEB, set: cookie(SETUP, state, 3600) };
   if (app) return page('Dashboard login', { name: 'The dashboard login is switched on', icon: 'tick', text: `${note}<p class="good">You are done here.</p><details class="small"><summary>For the owner: set it up again</summary><p>Only needed if the app was deleted on GitHub. It works for ${owner} alone, and it signs everybody out.</p>${form('Make a new app on GitHub')}</details>`, foot: '<a class="btn main" href="/dashboard">Open the dashboard</a>' }, more);

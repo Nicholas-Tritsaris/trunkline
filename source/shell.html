@@ -2,21 +2,21 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<!-- Made by gitthingy/source/build.mjs. Change the source, not this file.
-     The other pages at this address share its storage and could look into this page. Trunkline takes people's
+<!-- Made by source/build.mjs. Change the source, not this file.
+     This page loads the visit counters, and a script here can read everything around it. Trunkline takes people's
      GitHub tokens, so it runs in a sealed frame: "sandbox" without allow-same-origin puts it in an origin of its
-     own that no other page can read. Never add allow-same-origin here. -->
+     own that nothing out here can read. Never add allow-same-origin here. -->
 <meta http-equiv="Content-Security-Policy" content="{{RULES}}">
 <title>Trunkline: your whole GitHub account on one map</title>
 <meta name="description" content="One road map of every repository, folder, file and link in a GitHub account. Runs in your browser and keeps none of your code.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#1c6e40">
-<link rel="icon" href="gitthingy/img/logo.svg" type="image/svg+xml">
+<link rel="icon" href="app/img/logo.svg" type="image/svg+xml">
 <style>html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:#d6dce0;font:13px/1.5 Tahoma,Verdana,sans-serif}iframe{position:fixed;top:0;left:0;width:100%;height:100%;border:0}p{padding:20px}</style>
 {{EXTRA}}</head>
 <body>
 <noscript><p>Trunkline draws its map with JavaScript. Switch JavaScript on for this page to use it.</p></noscript>
-<iframe title="Trunkline" src="gitthingy/app.html?v={{BUILD}}" sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads" allow="clipboard-write *" referrerpolicy="no-referrer"></iframe>
+<iframe title="Trunkline" src="app/app.html?v={{BUILD}}" sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads" allow="clipboard-write *" referrerpolicy="no-referrer"></iframe>
 <script>
 // The sealed page cannot hear the sign-in window by itself, so this passes its message in, and the answer back out.
 const frame = document.querySelector('iframe'), line = new BroadcastChannel('trunkline sign-in');

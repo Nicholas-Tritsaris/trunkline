@@ -50,6 +50,8 @@ function page(env, title, body, { status = 200, forms = "'none'", set = '' } = {
   const site = new URL(env.SITE), h = new Headers({ ...SAFE, 'content-type': 'text/html; charset=utf-8', 'content-security-policy': `default-src 'none'; style-src 'unsafe-inline'; img-src ${site.origin}${site.pathname}/img/; form-action ${forms}; frame-ancestors 'none'; base-uri 'none'` }); if (set) h.append('set-cookie', set);
   return new Response(`<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>${esc(title)}</title><link rel="icon" href="${esc(env.SITE)}/img/logo.svg" type="image/svg+xml"><style>${LOOK}</style></head><body><main><header><img src="${esc(env.SITE)}/img/logo.svg" width="36" height="36" alt=""><b>Trunkline</b></header><section>${body}</section></main></body></html>`, { status, headers: h });
 }
+/** Trunkline's front page. SITE is the folder beside it, with signed-in.html and the pictures. */
+const startOf = site => new URL('/', site).href;
 /** The one way out for a finished sign-in: Trunkline's own page. The part after # is not sent to any server. */
 const home = (env, values, ...set) => goTo(`${env.SITE}/signed-in.html#${new URLSearchParams(values)}`, ...set);
 const say = (env, title, text, status = 400) => page(env, title, `<h1>${esc(title)}</h1><p>${esc(text)}</p>`, { status });
@@ -69,7 +71,7 @@ async function cancel(app, token) {
 }
 /** The form GitHub shows when the app is made, filled in: it may read code and nothing else. Secret gists need one more permission, which is switched on by hand afterwards (see ../source/README.md). */
 const manifest = (env, me, name) => ({
-  name, url: `${env.SITE}.html`, description: 'Draws every repository and gist you choose as one road map. It reads them and changes nothing.', public: true,
+  name, url: startOf(env.SITE), description: 'Draws every repository and gist you choose as one road map. It reads them and changes nothing.', public: true,
   redirect_url: `${me}/created`, callback_urls: [`${me}/back`], request_oauth_on_install: true,
   hook_attributes: { url: `${me}/none`, active: false }, default_events: [], default_permissions: { contents: 'read', metadata: 'read' },
 });
@@ -84,7 +86,7 @@ const NAME = 'Trunkline Map', SPARE = 'Trunkline Atlas';
 async function front(url, env, note = '', name = NAME, status = 200) {
   const app = await appOf(env, true), state = random(), owner = esc(env.OWNER);
   const form = text => `<form method="post" action="${WEB}/settings/apps/new?state=${state}"><input type="hidden" name="manifest" value="${esc(JSON.stringify(manifest(env, url.origin, name)))}"><button>${text}</button></form>`, more = { status, forms: WEB, set: cookie(SETUP, state, 3600) };
-  if (app) return page(env, 'Trunkline login', `<h1>The GitHub login is switched on</h1>${note}<p class="good">You are done here. Go back to Claude and say it is done, and Claude checks it.</p><p><a href="${esc(env.SITE)}.html">Open Trunkline</a></p><details class="small"><summary>For the owner: set it up again</summary><p>Only needed if the app was deleted on GitHub. It works for ${owner} alone. Afterwards open the app's settings on GitHub, then <b>Permissions &amp; events</b>, <b>Account permissions</b>, <b>Gists</b>, and pick <b>Read and write</b>. Without it GitHub lists no secret gists.</p>${form('Make a new app on GitHub')}</details>`, more);
+  if (app) return page(env, 'Trunkline login', `<h1>The GitHub login is switched on</h1>${note}<p class="good">You are done here. Go back to Claude and say it is done, and Claude checks it.</p><p><a href="${esc(startOf(env.SITE))}">Open Trunkline</a></p><details class="small"><summary>For the owner: set it up again</summary><p>Only needed if the app was deleted on GitHub. It works for ${owner} alone. Afterwards open the app's settings on GitHub, then <b>Permissions &amp; events</b>, <b>Account permissions</b>, <b>Gists</b>, and pick <b>Read and write</b>. Without it GitHub lists no secret gists.</p>${form('Make a new app on GitHub')}</details>`, more);
   return page(env, 'Trunkline login', `<h1>Switch on the GitHub login</h1>${note}<p>This page works for the GitHub account <b>${owner}</b> only.</p><ol><li>Open <a href="${WEB}/settings/profile" target="_blank" rel="noopener noreferrer">your GitHub settings</a>. The name at the top has to be <b>${owner}</b>. If GitHub shows another account or asks you to sign in, do that first.</li><li>Come back here and press the button below. GitHub opens with everything filled in.</li><li>Press <b>Create GitHub App</b> on GitHub. You come back here by yourself.</li></ol>${form('Create the app on GitHub')}<p class="small">GitHub may ask for your password first, on its own page. The app may read the repositories people choose, and it cannot change anything.</p>`, more);
 }
 async function created(req, url, env) {
@@ -99,7 +101,7 @@ async function created(req, url, env) {
 /* ---------- signing in ---------- */
 const PRINT = /^[\w-]{43}$/, TAB = /^[\w-]{16,64}$/;
 async function start(req, url, env) {
-  const c = url.searchParams.get('c') || '', n = url.searchParams.get('n') || '', before = cookieOf(req, CHOSE) === '1'; if (!PRINT.test(c) || !TAB.test(n)) return goTo(`${env.SITE}.html`); if (!(await appOf(env))) return say(env, 'Not switched on yet', 'The GitHub login is not ready. A pasted token works in the meantime.', 503);
+  const c = url.searchParams.get('c') || '', n = url.searchParams.get('n') || '', before = cookieOf(req, CHOSE) === '1'; if (!PRINT.test(c) || !TAB.test(n)) return goTo(startOf(env.SITE)); if (!(await appOf(env))) return say(env, 'Not switched on yet', 'The GitHub login is not ready. A pasted token works in the meantime.', 503);
   // Somebody who has the app already sees its settings on GitHub instead of an Install button, and GitHub does not send them on from there.
   const again = !before && (await unseal(key, 'going', cookieOf(req, GOING)))?.step === 1, steps = before ? '<li class="done"><strong>Choose your repositories</strong>Done before in this browser. Trunkline has a button to change them.</li><li><strong>Authorize Trunkline</strong>GitHub lets you straight in if you have approved it before.</li>'
     : '<li><strong>Choose your repositories</strong>GitHub asks which ones Trunkline may read. Pick <b>All repositories</b>, or only some, then press the green button.</li><li><strong>Authorize Trunkline</strong>That signs you in. Trunkline only reads. GitHub has no read-only choice for gists, so its page may mention writing them.</li>';
@@ -148,7 +150,7 @@ export default {
       if (is('GET', '/status')) return await status(env); if (is('POST', '/token')) return await token(req, url, env); if (is('POST', '/out')) return await out(req, env);
       if (is('GET', '/in')) return await start(req, url, env); if (is('POST', '/go')) return await go(req, url, env); if (is('GET', '/back') || is('GET', '/chosen')) return await back(req, url, env);
       if (is('GET', '/')) return await front(url, env); if (is('GET', '/setup')) return goTo('/'); if (is('GET', '/created')) return await created(req, url, env);
-      return say(env, 'Nothing here', `Trunkline is at ${env.SITE.replace('https://', '')}.html.`, 404);
+      return say(env, 'Nothing here', `Trunkline is at ${new URL(env.SITE).host}.`, 404);
     } catch (e) {
       console.error('Trunkline login:', e?.name);   // never the request, which can hold a ticket
       return ['/status', '/token', '/out'].includes(url.pathname) ? json({ error: 'The login service had a problem. Try again in a moment.' }, 500) : say(env, 'Something went wrong', 'Close this window and try again in a moment.', 500);

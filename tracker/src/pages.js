@@ -108,7 +108,7 @@ async function html(title, body, { status = 200, forms = "'self'", set, script =
   }); if (set) h.append('set-cookie', set);
   return new Response(`<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#1c6e40"><title>${esc(title)}</title><link rel="icon" href="${PICTURES.logo}" type="image/svg+xml"><style>${LOOK}</style></head><body>${body}${script ? `<script>${script}</script>` : ''}</body></html>`, { status, headers: h });
 }
-const pic = (name, size, cls = '') => `<img src="${PICTURES[name]}" width="${size}" height="${size}" alt=""${cls && ` class="${cls}"`}>`, HOME = `${SITE}/gitthingy.html`;
+const pic = (name, size, cls = '') => `<img src="${PICTURES[name]}" width="${size}" height="${size}" alt=""${cls && ` class="${cls}"`}>`, HOME = `${SITE}/`;
 
 /** A small page, drawn as one of Trunkline's own boxes: signing in, setting up, and everything that can go wrong. */
 export const page = (title, { name = title, icon, text, foot }, more) => html(title, `<div class="site"><header class="site-top"><div class="wrap"><a class="brand" href="${HOME}">${pic('logo', 48)}<span><strong>Trunkline</strong><em>Visit counter</em></span></a></div></header>

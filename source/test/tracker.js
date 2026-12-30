@@ -1,6 +1,6 @@
 /** Runs the visit counter in Cloudflare's own runtime on this computer, with a database of its own, and GitHub played by the stand-in. */
 import { build } from 'esbuild'; import { Miniflare, Response as MfResponse, convertV4MiniflareOptions as options } from 'miniflare'; import { readFileSync, readdirSync } from 'node:fs'; import { dirname, join } from 'node:path'; import { fileURLToPath } from 'node:url';
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../../workers/tracker'); export const COUNTER = 'https://blocksco-tracker.somebody.workers.dev';
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../../tracker'); export const COUNTER = 'https://blocksco-tracker.somebody.workers.dev';
 export const settings = () => JSON.parse(readFileSync(join(ROOT, 'wrangler.jsonc'), 'utf8').replace(/^\s*\/\/.*$/gm, ''));
 export async function startCounter(gh, vars = {}) {
   const conf = settings(), script = (await build({ entryPoints: [join(ROOT, conf.main)], bundle: true, write: false, format: 'esm', external: ['cloudflare:workers'] })).outputFiles[0].text;

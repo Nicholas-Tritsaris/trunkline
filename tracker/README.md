@@ -1,8 +1,8 @@
 # Trunkline's visit counter
 
-A small Cloudflare Worker, `blocksco-tracker`, with a database of its own. It counts visits to https://blocksco.moe.page/gitthingy.html by people who pressed **Agree** in the box there, and shows them on a private dashboard.
+A small Cloudflare Worker, `blocksco-tracker`, with a database of its own. It counts visits to https://trunkline.moe.page by people who pressed **Agree** in the box there, and shows them on a private dashboard.
 
-It is apart from the GitHub login of Trunkline, which is the Worker `blocksco` and is set up in the top folder's `wrangler.jsonc`. Never add this one to that file.
+It is apart from the GitHub login of Trunkline, which is the Worker `blocksco` and is set up in `../login`. The two share nothing but `../login/seal.js`.
 
 | Address | What it does |
 |---|---|
@@ -16,10 +16,10 @@ It is apart from the GitHub login of Trunkline, which is the Worker `blocksco` a
 All of this has been done once. It is here in case it ever has to be done again.
 
 1. `npx wrangler d1 create blocksco-visits`, then put the `database_id` it prints into `wrangler.jsonc`.
-2. `cd gitthingy/workers/tracker && npx wrangler d1 migrations apply DB --remote`
-3. Cloudflare dashboard: **Workers & Pages**, **Create**, **Connect to Git**, then `Nicholas-Tritsaris/blocksco`. Worker name `blocksco-tracker`, root directory `gitthingy/workers/tracker`, no build command, deploy command `npx wrangler deploy`, branch `main`, watch paths `gitthingy/workers/tracker/*` and `gitthingy/login/seal.js`.
+2. `cd tracker && npx wrangler d1 migrations apply DB --remote`
+3. Cloudflare dashboard: **Workers & Pages**, **Create**, **Connect to Git**, then `Nicholas-Tritsaris/trunkline`. Worker name `blocksco-tracker`, root directory `tracker`, no build command, deploy command `npx wrangler deploy`, branch `main`, watch paths `tracker/*` and `login/seal.js`.
 4. Open `/dashboard/setup` on the Worker's address, signed in to GitHub as the account in `OWNER`, and press the button. GitHub shows its form filled in. Press **Create GitHub App** there.
-5. Put the Worker's address into `gitthingy/source/tracker.json`, then `npm run build` in that folder. That puts the question on the page. Leave the address empty and the question, the counting and the words on the privacy page are all gone.
+5. Put the Worker's address into `source/tracker.json`, then `npm run build` in that folder. That puts the question on the page. Leave the address empty and the question, the counting and the words on the privacy page are all gone.
 
 ## Who can open the dashboard
 
@@ -41,7 +41,7 @@ One row in `visits` for each opening of the page. `/log` fills the time, the int
 
 Nothing after `?` or `#` is kept, and nothing for a browser that sends Do Not Track or Global Privacy Control. Request logs are off, because they would hold the addresses of people who disagreed.
 
-The privacy page of Trunkline (`gitthingy/source/js/site.js`) promises all of this. Change the two together.
+The privacy page of Trunkline (`source/js/site.js`) promises all of this. Change the two together.
 
 - **12 months:** a clean-up runs every night and deletes what is older.
 - **Somebody asks for theirs to be deleted:** `npx wrangler d1 execute blocksco-visits --remote --command "DELETE FROM visits WHERE ip = 'THEIR ADDRESS'"`
@@ -53,4 +53,4 @@ The account's free plan allows 100,000 requests a day for all its Workers togeth
 
 ## Changing it
 
-`tracker.test.js` and `collect.test.js` in `gitthingy/source/test` run the Worker in Cloudflare's own runtime, with a stand-in for GitHub: `npm test` in `gitthingy/source`. Then `npm run build` there, commit and push. Two files here are written by that build and never by hand: `src/site.js`, the site's address, from `SITE` in the top folder's `wrangler.jsonc`, and `src/look.js`, Trunkline's own colours, buttons, window frames and pictures, from `gitthingy/source/css/trunkline.css` and `gitthingy/img`. So the dashboard changes its look when Trunkline does. What only the dashboard has is in `src/pages.js`.
+`tracker.test.js` and `collect.test.js` in `source/test` run the Worker in Cloudflare's own runtime, with a stand-in for GitHub: `npm test` in `source`. Then `npm run build` there, commit and push. Two files here are written by that build and never by hand: `src/site.js`, the site's address, from `SITE` in `login/wrangler.jsonc`, and `src/look.js`, Trunkline's own colours, buttons, window frames and pictures, from `source/css/trunkline.css` and `app/img`. So the dashboard changes its look when Trunkline does. What only the dashboard has is in `src/pages.js`.

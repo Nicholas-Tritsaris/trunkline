@@ -3,7 +3,7 @@
 // name, repository or line of code ever reaches this page. Never add them to app.html, to signed-in.html or to the login service.
 // None runs for somebody whose browser asks sites not to track them.
 if (!navigator.globalPrivacyControl && navigator.doNotTrack !== '1') {
-    // They get no cookies and no storage, so they cannot recognise anybody, and those of the Block's Co site are left alone. The rules at
+    // They get no cookies and no storage, so they cannot recognise anybody, and Trunkline's own answer cookie is left alone. The rules at
     // the top of this page also keep out the picture Clarity asks for, which sets advertising cookies, and every PostHog script but the first.
     for (const [on, name] of [[document, 'cookie'], [window, 'sessionStorage'], [window, 'localStorage']]) Object.defineProperty(on, name, { get: () => '', set: () => { } });
     // Of the page somebody came from they get the site alone, and of this page's address only the utm_ words that say which post it was in.
@@ -34,7 +34,7 @@ if (!navigator.globalPrivacyControl && navigator.doNotTrack !== '1') {
 
     // Google Tag Manager can load other scripts at any time, so it does not run on this page at all. It gets an empty frame of its own (google.html).
     const google = document.createElement('iframe'); google.hidden = true; google.title = 'Visit count'; google.setAttribute('sandbox', 'allow-scripts'); google.referrerPolicy = 'no-referrer';
-    google.src = 'gitthingy/google.html?v={{BUILD}}#' + new URLSearchParams({ page: location.href, from: document.referrer }); document.body.append(google);
+    google.src = 'app/google.html?v={{BUILD}}#' + new URLSearchParams({ page: location.href, from: document.referrer }); document.body.append(google);
 
     // The sealed page may say that one of these five things was done. Nothing else gets through, so nothing private can.
     const DONE = { github: 'Signed in with GitHub', token: 'Signed in with a token', public: 'Looked up a public account', map: 'Made a map', sample: 'Opened the sample map' };

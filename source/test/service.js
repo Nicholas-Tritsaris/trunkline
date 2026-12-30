@@ -1,6 +1,6 @@
 /** Runs the login service in Cloudflare's own runtime on this computer, with everything it says to GitHub going to the stand-in. */
 import { build } from 'esbuild'; import { Miniflare, Response as MfResponse, convertV4MiniflareOptions as options } from 'miniflare'; import { readFileSync } from 'node:fs'; import { dirname, join } from 'node:path'; import { fileURLToPath } from 'node:url';
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../../..'); export const SERVICE = 'https://blocksco.somebody.workers.dev';
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../../login'); export const SERVICE = 'https://blocksco.somebody.workers.dev';
 export async function startService(gh, vars = {}) {
   const conf = JSON.parse(readFileSync(join(ROOT, 'wrangler.jsonc'), 'utf8').replace(/^\s*\/\/.*$/gm, '')), script = (await build({ entryPoints: [join(ROOT, conf.main)], bundle: true, write: false, format: 'esm', external: ['cloudflare:workers'] })).outputFiles[0].text, said = [];
   const mf = new Miniflare(options({ modules: true, script, name: conf.name, compatibilityDate: conf.compatibility_date, bindings: { ...conf.vars, ...vars }, durableObjects: Object.fromEntries(conf.durable_objects.bindings.map(b => [b.name, { className: b.class_name, useSQLite: true }])), handleRuntimeStdio: (a, b) => { for (const s of [a, b]) s.on('data', d => said.push(String(d))); },

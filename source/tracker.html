@@ -20,7 +20,7 @@
 <div class="ask-keys"><button type="button">Disagree</button><button type="button">Agree</button></div>
 </dialog>
 <script>
-// Trunkline's own visit counter (workers/tracker), and the box that asks first. Like the other counters it runs out here and never
+// Trunkline's own visit counter (../tracker), and the box that asks first. Like the other counters it runs out here and never
 // in app.html. It sends nothing unless somebody pressed Agree, and does not even ask a browser that asks sites not to track it.
 (() => {
     if (navigator.globalPrivacyControl === true || navigator.doNotTrack === '1' || window.doNotTrack === '1') return;
