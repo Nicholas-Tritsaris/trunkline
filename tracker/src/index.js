@@ -1,7 +1,8 @@
 /**
  * Trunkline's own visit counter: a small Cloudflare Worker, apart from the one that runs the GitHub login.
  *
- *   GET  /log                  one visit, sent by the page of somebody who pressed Agree. The answer is always "ok"
+ *   POST /collect              one visit with the details of the device, sent by the page of somebody who pressed Agree. The answer is always "ok"
+ *   GET  /log                  the same visit without the details, for a page where the part that finds them did not load
  *   GET  /dashboard            the visits. Only the people in PEOPLE (wrangler.jsonc) get in, with their GitHub account
  *   GET  /dashboard/api        the same, as JSON
  *   POST /dashboard/in         to GitHub, and back at /dashboard/back
@@ -41,18 +42,47 @@ const pathOf = text => { const p = String(text ?? '').split(/[?#]/)[0]; return p
 const siteOf = text => { try { const u = new URL(text); return /^https?:$/.test(u.protocol) ? cut(u.origin + '/', 512) : null; } catch { return null; } };
 const addressOf = h => cut((h.get('cf-connecting-ip') || (h.get('x-forwarded-for') || '').split(',')[0]).trim().replace(/^::ffff:/i, ''), 64);
 const CORS = { 'access-control-allow-origin': SITE, 'access-control-allow-methods': 'GET, OPTIONS', vary: 'Origin', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' };
+/** A browser that asks not to be tracked is never counted, whatever the page did. */
+const refuses = h => h.get('dnt') === '1' || h.get('sec-gpc') === '1';
+/** The visitor never waits for the database and never hears of its troubles. */
+const keep = (env, ctx, row) => ctx.waitUntil(env.DB.prepare(`INSERT INTO visits (${Object.keys(row).join(', ')}) VALUES (${Object.keys(row).map(() => '?').join(', ')})`).bind(...Object.values(row)).run().catch(e => console.error('A visit was not saved:', e?.message)));
 
 function log(req, url, env, ctx) {
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
   if (req.method !== 'GET') return new Response('Method not allowed', { status: 405, headers: { ...CORS, allow: 'GET, OPTIONS' } });
   const h = req.headers, q = url.searchParams;
-  // A browser that asks not to be tracked is never counted, whatever the page did.
-  if (h.get('dnt') !== '1' && h.get('sec-gpc') !== '1') {
-    const row = [new Date().toISOString(), addressOf(h), pathOf(q.get('page')), siteOf(q.get('referer')), cut(h.get('user-agent'), 512), cut(q.get('screen'), 32), cut(q.get('tz'), 64), cut(q.get('lang'), 32)];
-    // The visitor never waits for the database and never hears of its troubles.
-    ctx.waitUntil(env.DB.prepare('INSERT INTO visits (ts, ip, page, referer, ua, screen, tz, lang) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').bind(...row).run().catch(e => console.error('A visit was not saved:', e?.message)));
-  }
+  if (!refuses(h)) keep(env, ctx, { ts: new Date().toISOString(), ip: addressOf(h), page: pathOf(q.get('page')), referer: siteOf(q.get('referer')), ua: cut(h.get('user-agent'), 512), screen: cut(q.get('screen'), 32), tz: cut(q.get('tz'), 64), lang: cut(q.get('lang'), 32) });
   return new Response('ok', { headers: { ...CORS, 'content-type': 'text/plain; charset=utf-8' } });
+}
+
+/* ---------- /collect ---------- */
+const POSTS = { ...CORS, 'access-control-allow-methods': 'POST, OPTIONS', 'access-control-allow-headers': 'content-type' }, MOST = 8192;
+/**
+ * The only things the page may send (gitthingy/source/trunkline-extra.js), in the order they are kept. A number is the longest
+ * text allowed, NUMBER and YESNO are what they say. Everything else is dropped. What a browser did not tell is kept as null.
+ */
+const NUMBER = 'number', YESNO = 'boolean', FIELDS = {
+  page: 256, referer: 512, useragent: 512, browser: 64, language: 32, languages: 256, timezone: 64, offset: 16, screen: 32, colorgamut: 16, pixelratio: NUMBER, platform: 64, vendor: 64, 'CPU Threads': NUMBER, RAM: NUMBER, touchsupport: YESNO,
+  cookiesenabled: YESNO, localstorage: YESNO, sessionstorage: YESNO, indexeddb: YESNO, opendatabase: YESNO, darkmode: YESNO, reducedmotion: YESNO, contrast: 32, forcedcolors: YESNO, monochrome: YESNO, hdr: YESNO, datetime: 40, date: 16, bot: YESNO,
+  RTT: NUMBER, downlink: NUMBER, ECT: 16, audiodevices: NUMBER, audioinput: NUMBER, videoinput: NUMBER, audiooutput: NUMBER, battery: 32, accelerometer: YESNO, gyroscope: YESNO, adblock: YESNO, applepay: YESNO, googlepay: YESNO, incognito: YESNO, fingerprint: 16,
+};
+const fit = (value, kind) => typeof kind === 'number' ? (typeof value === 'string' ? cut(value, kind) : null) : typeof value === kind && (kind !== NUMBER || Number.isFinite(value)) ? value : null;
+/** The text of a request, or null when it is longer than any real page would send. */
+async function small(req) { let text = '', size = 0; const read = new TextDecoder(); for await (const part of req.body ?? []) { size += part.byteLength; if (size > MOST) return null; text += read.decode(part, { stream: true }); } return text + read.decode(); }
+/** Where Cloudflare puts the visitor's internet address on the map. It does not say how exact that is, so both of those stay null. */
+const placeOf = (cf = {}) => { const at = x => x != null && x !== '' && Number.isFinite(Number(x)) ? Number(x) : null; return { country: cut(cf.country, 8), city: cut(cf.city, 128), state: cut(cf.region, 128), isp: cut(cf.asOrganization, 128), latitude: at(cf.latitude), longitude: at(cf.longitude), accuracy: null, 'accuracy-radius': null }; };
+
+async function collect(req, url, env, ctx) {
+  if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: POSTS });
+  if (req.method !== 'POST') return new Response('Method not allowed', { status: 405, headers: { ...POSTS, allow: 'POST, OPTIONS' } });
+  const ok = new Response('ok', { headers: { ...POSTS, 'content-type': 'text/plain; charset=utf-8' } }), h = req.headers;
+  // Browsers always say which site a request like this comes from, so other sites cannot add their visitors to this count.
+  if (refuses(h) || h.get('origin') !== SITE) return ok;
+  let sent; try { sent = JSON.parse(await small(req)); } catch { } if (!sent || typeof sent !== 'object' || Array.isArray(sent)) return ok;
+  const data = Object.fromEntries(Object.entries(FIELDS).map(([name, kind]) => [name, Object.hasOwn(sent, name) ? fit(sent[name], kind) : null])), ts = new Date().toISOString(), ip = addressOf(h), place = placeOf(req.cf);
+  Object.assign(data, { page: pathOf(data.page), referer: siteOf(data.referer), fingerprint: /^[0-9a-z]{7}$/.test(data.fingerprint) ? data.fingerprint : null, datetime: ts, ip, ...place });
+  keep(env, ctx, { ts, ip, page: data.page, referer: data.referer, ua: data.useragent, screen: data.screen, tz: data.timezone, lang: data.language, browser: data.browser, platform: data.platform, fingerprint: data.fingerprint, country: place.country, city: place.city, state: place.state, isp: place.isp, lat: place.latitude, lon: place.longitude, event: url.searchParams.get('event') === 'popstate' ? 'popstate' : null, data: JSON.stringify(data) });
+  return ok;
 }
 
 /* ---------- the dashboard's door ---------- */
@@ -128,22 +158,24 @@ async function created(req, url, env) {
 }
 
 /* ---------- the visits ---------- */
+/** A move back or forward within the page is kept, but it is not another visit. */
+const VISIT = 'event IS NULL';
 const json = (value, status = 200) => new Response(JSON.stringify(value), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'cross-origin-resource-policy': 'same-origin' } });
 async function visits(env) {
   const [all, day, pages, recent] = await env.DB.batch([
-    env.DB.prepare('SELECT count(*) AS total, count(DISTINCT ip) AS unique_ips FROM visits'),
-    env.DB.prepare('SELECT count(*) AS n FROM visits WHERE ts >= ?').bind(new Date(Date.now() - 864e5).toISOString()),
-    env.DB.prepare('SELECT page, count(*) AS count FROM visits GROUP BY page ORDER BY count DESC, page LIMIT 50'),
-    env.DB.prepare('SELECT ts, page, ip, referer, ua, screen, tz, lang FROM visits ORDER BY ts DESC, id DESC LIMIT 200'),
+    env.DB.prepare(`SELECT count(*) AS total, count(DISTINCT ip) AS unique_ips FROM visits WHERE ${VISIT}`),
+    env.DB.prepare(`SELECT count(*) AS n FROM visits WHERE ts >= ? AND ${VISIT}`).bind(new Date(Date.now() - 864e5).toISOString()),
+    env.DB.prepare(`SELECT page, count(*) AS count FROM visits WHERE ${VISIT} GROUP BY page ORDER BY count DESC, page LIMIT 50`),
+    env.DB.prepare(`SELECT ts, page, ip, referer, ua, screen, tz, lang, browser, platform, fingerprint, country, city, state, isp, data FROM visits WHERE ${VISIT} ORDER BY ts DESC, id DESC LIMIT 200`),
   ]);
-  return { total: all.results[0].total, last_24h: day.results[0].n, unique_ips: all.results[0].unique_ips, by_page: pages.results, recent: recent.results };
+  return { total: all.results[0].total, last_24h: day.results[0].n, unique_ips: all.results[0].unique_ips, by_page: pages.results, recent: recent.results.map(r => ({ ...r, data: r.data && JSON.parse(r.data) })) };
 }
 
 export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url), is = (m, p) => req.method === m && url.pathname === p;
     try {
-      if (url.pathname === '/log') return log(req, url, env, ctx);
+      if (url.pathname === '/log') return log(req, url, env, ctx); if (url.pathname === '/collect') return await collect(req, url, env, ctx);
       if (url.protocol !== 'https:') return Response.redirect(`https://${url.host}/dashboard`, 308);
       if (is('GET', '/dashboard')) { const name = await who(req, env); return name ? DASHBOARD(name) : door(); }
       if (is('GET', '/dashboard/api')) return (await who(req, env)) ? json(await visits(env)) : json({ error: 'Sign in first.' }, 403);
@@ -152,7 +184,7 @@ export default {
       return new Response('Nothing here', { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8' } });
     } catch (e) {
       console.error('Trunkline visits:', e?.name, url.pathname);
-      return url.pathname === '/log' ? new Response('ok', { headers: CORS }) : url.pathname === '/dashboard/api' ? json({ error: 'The database did not answer. Try again in a moment.' }, 503) : say('Something went wrong', 'Try again in a moment.', 500);
+      return ['/log', '/collect'].includes(url.pathname) ? new Response('ok', { headers: url.pathname === '/log' ? CORS : POSTS }) : url.pathname === '/dashboard/api' ? json({ error: 'The database did not answer. Try again in a moment.' }, 503) : say('Something went wrong', 'Try again in a moment.', 500);
     }
   },
   async scheduled(event, env) {

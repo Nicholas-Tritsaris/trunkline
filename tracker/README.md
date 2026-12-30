@@ -6,7 +6,8 @@ It is apart from the GitHub login of Trunkline, which is the Worker `blocksco` a
 
 | Address | What it does |
 |---|---|
-| `/log` | Takes one visit. Open to everybody, and the answer is always `ok` |
+| `/collect` | Takes one visit with the details of the device, as JSON. Only from Trunkline's own page, and the answer is always `ok` |
+| `/log` | Takes one visit without those details, for a page where `trunkline-extra.js` did not load. Open to everybody, and the answer is always `ok` |
 | `/dashboard` | Shows the visits to the people in `PEOPLE`, after they sign in with GitHub |
 | `/dashboard/setup` | For the owner: makes the GitHub App that the sign-in needs |
 
@@ -28,7 +29,17 @@ The GitHub App has no permissions. It says who signed in, and GitHub's key is th
 
 ## What is written down
 
-The time, the internet address, the path of the page, the site the visitor came from, the browser, the screen size, the language and the time zone. Nothing after `?` or `#`, and nothing for a browser that sends Do Not Track or Global Privacy Control. Request logs are off, because they would hold the addresses of people who disagreed.
+One row in `visits` for each opening of the page. `/log` fills the time, the internet address, the path of the page, the site the visitor came from, the browser, the screen size, the language and the time zone. `/collect` fills those and `browser`, `platform`, `fingerprint`, `country`, `city`, `state`, `isp`, `lat`, `lon` and `data`, which holds everything as JSON. The names it takes are in `FIELDS` in `src/index.js`. Anything else that is sent is dropped, and what a browser did not tell is `null`. The dashboard shows it when a visit is pressed.
+
+- **The place** comes from Cloudflare (`request.cf`), out of the internet address. Cloudflare does not say how exact it is, so `accuracy` and `accuracy-radius` are always `null`.
+- **`googlepay` and `incognito`** are always `null`. Asking about Google Pay sends a request to Google, and no browser says whether a window is private.
+- **`adblock`** is `true` when a blocker hid a test box, and otherwise `null`, because not hiding it proves nothing.
+- **Microphones, cameras and speakers:** browsers say only that there is one, not how many, until a site may use them, which this never asks for.
+- **Memory, connection and battery** come only from Chrome, Edge, Opera and other browsers built on Chromium. A computer without a battery says "100%, charging".
+- **`fingerprint`** is 32 bits of one hidden picture. Two devices of the same kind can share one, and Brave, Safari and Firefox can change it on purpose.
+- **Going back or forward** within the page adds a row with `popstate` in `event`. The dashboard does not count or list those.
+
+Nothing after `?` or `#` is kept, and nothing for a browser that sends Do Not Track or Global Privacy Control. Request logs are off, because they would hold the addresses of people who disagreed.
 
 The privacy page of Trunkline (`gitthingy/source/js/site.js`) promises all of this. Change the two together.
 
@@ -36,10 +47,10 @@ The privacy page of Trunkline (`gitthingy/source/js/site.js`) promises all of th
 - **Somebody asks for theirs to be deleted:** `npx wrangler d1 execute blocksco-visits --remote --command "DELETE FROM visits WHERE ip = 'THEIR ADDRESS'"`
 - **Backups:** Cloudflare can bring the database back as it was up to 7 days ago on the free plan, 30 days on the paid one.
 
-Anybody can send made-up visits to `/log`, as with any visit counter. They can only spoil the count.
+Anybody can send made-up visits, as with any visit counter. They can only spoil the count.
 
 The account's free plan allows 100,000 requests a day for all its Workers together. A flood of visits would use up what the GitHub login needs too, until midnight UTC. Pasted tokens and public names would still work.
 
 ## Changing it
 
-`gitthingy/source/test/tracker.test.js` runs the Worker in Cloudflare's own runtime, with a stand-in for GitHub: `npm test` in `gitthingy/source`. Then `npm run build` there, commit and push. Two files here are written by that build and never by hand: `src/site.js`, the site's address, from `SITE` in the top folder's `wrangler.jsonc`, and `src/look.js`, Trunkline's own colours, buttons, window frames and pictures, from `gitthingy/source/css/trunkline.css` and `gitthingy/img`. So the dashboard changes its look when Trunkline does. What only the dashboard has is in `src/pages.js`.
+`tracker.test.js` and `collect.test.js` in `gitthingy/source/test` run the Worker in Cloudflare's own runtime, with a stand-in for GitHub: `npm test` in `gitthingy/source`. Then `npm run build` there, commit and push. Two files here are written by that build and never by hand: `src/site.js`, the site's address, from `SITE` in the top folder's `wrangler.jsonc`, and `src/look.js`, Trunkline's own colours, buttons, window frames and pictures, from `gitthingy/source/css/trunkline.css` and `gitthingy/img`. So the dashboard changes its look when Trunkline does. What only the dashboard has is in `src/pages.js`.

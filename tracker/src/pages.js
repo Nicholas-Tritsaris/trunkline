@@ -21,13 +21,19 @@ form{margin:0}
 .counts b{display:block;font-size:14px;line-height:17px}
 .counts span{color:#4b5738}
 .work{flex:1;min-height:0;display:flex;gap:6px;padding:6px}
-.work .side{flex:0 0 262px}
+.work .side{flex:0 0 288px;min-height:0;display:flex;flex-direction:column;gap:6px}
+.side .panel:first-child{flex:0 1 auto;max-height:40%}
 .scroll{flex:1;min-height:0;overflow:auto;outline-offset:-2px}
 table{width:100%;border-collapse:separate;border-spacing:0}
 th,td{height:19px;padding:1px 6px;text-align:left;white-space:nowrap}
 th{position:sticky;top:0;font-weight:normal;border-right:1px solid #b4bcc3;border-bottom:1px solid #98a1a9;background:linear-gradient(#fdfdfd,#eaedf0 48%,#d8dde2 50%,#e6eaed)}
 th:last-child{border-right:0}
 tr:nth-child(even) td{background-color:var(--row)}
+#recent tr{cursor:pointer}
+#recent tr.on td{color:#fff;background:linear-gradient(var(--pick-a),var(--pick-b))}
+#recent tr.on .link{color:#fff}
+#details td{white-space:normal;overflow-wrap:anywhere;vertical-align:top}
+#details td:first-child{width:104px;color:var(--soft)}
 .num{text-align:right}
 .soft{color:var(--soft)}
 td.long{max-width:300px;overflow:hidden;text-overflow:ellipsis}
@@ -53,7 +59,7 @@ td.long{max-width:300px;overflow:hidden;text-overflow:ellipsis}
 .toolbar .tb-set{margin:0;padding:0;border:0;box-shadow:none}
 .work{flex-direction:column}
 .work .panel{flex:none}
-.work .side{flex:none}
+.work .side,.side .panel:first-child{flex:none;max-height:none}
 .scroll{max-height:60vh}
 .side .scroll{max-height:none}
 .side td.long{max-width:0;width:100%}
@@ -74,10 +80,17 @@ const at = id => document.getElementById(id), note = at('note');
 const cell = (row, text, cls) => { const td = document.createElement('td'); td.textContent = text ?? '-'; if (cls) td.className = cls; if (cls && cls.includes('long') && text) td.title = text; row.append(td); };
 const number = n => Number(n).toLocaleString(), some = (n, one, many) => number(n) + ' ' + (n === 1 ? one : many);
 function rows(table, list, fill, wide) { const body = at(table); body.replaceChildren(); for (const x of list) { const tr = document.createElement('tr'); fill(tr, x); body.append(tr); } if (!list.length) { const tr = document.createElement('tr'); cell(tr, 'No visits yet.', 'soft'); tr.firstChild.colSpan = wide; body.append(tr); } }
+/** Everything that was saved about one visit, under the names it is saved by. What a browser did not tell says Unknown. */
+function about(r) {
+  const words = x => x === null ? 'Unknown' : x === true ? 'Yes' : x === false ? 'No' : String(x), list = r && r.data ? Object.entries(r.data) : [], body = at('details'); at('whose').textContent = r ? new Date(r.ts).toLocaleString() : '';
+  rows('details', list, (tr, [name, x]) => { cell(tr, name); cell(tr, words(x), x === null ? 'soft' : ''); }, 2); if (!list.length) body.firstChild.firstChild.textContent = r ? 'This visit was saved without device details.' : 'Press a visit to see its device details.';
+}
+function pick(tr, r) { for (const x of at('recent').querySelectorAll('.on')) x.classList.remove('on'); tr.classList.add('on'); about(r); at('details').closest('.panel').scrollIntoView({ block: 'nearest' }); }
 async function show() {
   const res = await fetch('/dashboard/api', { cache: 'no-store' }); if (res.status === 403) return location.reload(); const v = await res.json(); if (!res.ok) throw new Error(v.error);
   at('total').textContent = number(v.total); at('day').textContent = number(v.last_24h); at('unique').textContent = number(v.unique_ips);
-  rows('recent', v.recent, (tr, r) => { cell(tr, new Date(r.ts).toLocaleString()); cell(tr, r.page, 'long'); cell(tr, r.ip); cell(tr, r.referer, 'long'); cell(tr, r.ua, 'long'); cell(tr, r.screen); cell(tr, r.tz); cell(tr, r.lang); }, 8);
+  rows('recent', v.recent, (tr, r) => { const time = document.createElement('button'); time.type = 'button'; time.className = 'link'; time.textContent = new Date(r.ts).toLocaleString(); cell(tr, ''); tr.firstChild.append(time); cell(tr, r.page, 'long'); cell(tr, r.ip); cell(tr, [r.city, r.state, r.country].filter(Boolean).join(', ') || null, 'long'); cell(tr, r.isp, 'long'); cell(tr, r.referer, 'long'); cell(tr, [r.browser, r.platform].filter(Boolean).join(', ') || r.ua, 'long'); cell(tr, r.screen); cell(tr, r.tz); cell(tr, r.lang); cell(tr, r.fingerprint); tr.onclick = () => pick(tr, r); }, 11);
+  about(null);
   rows('pages', v.by_page, (tr, p) => { cell(tr, p.page, 'long'); cell(tr, number(p.count), 'num'); }, 2);
   at('listed').textContent = v.total > v.recent.length ? 'The newest ' + number(v.recent.length) + ' of ' + number(v.total) : some(v.total, 'visit', 'visits'); at('kinds').textContent = some(v.by_page.length, 'page', 'pages');
   note.className = 'cell-msg'; note.textContent = 'Times are in your own time zone.';
@@ -102,9 +115,9 @@ export const page = (title, { name = title, icon, text, foot }, more) => html(ti
 <main class="dlg"><div class="dlg-head">${pic(icon, 16, 'silk')}<h1>${name}</h1></div><div class="dlg-body"><div class="say">${pic(icon, 32, 'big-silk')}<div>${text}</div></div></div><div class="dlg-foot">${foot}</div></main></div>`, more);
 
 const head = (...names) => `<thead><tr>${names.map(n => `<th scope="col"${n === 'Visits' ? ' class="num"' : ''}>${n}</th>`).join('')}</tr></thead>`;
-const panel = (name, count, body, cols, cls = '') => `<section class="panel${cls}"><div class="panel-head"><h2>${name}</h2><span class="head-note" id="${count}"></span></div><div class="scroll" tabindex="0" role="region" aria-label="${name}"><table>${head(...cols)}<tbody id="${body}"></tbody></table></div></section>`;
+const panel = (name, count, body, cols) => `<section class="panel"><div class="panel-head"><h2>${name}</h2><span class="head-note" id="${count}"></span></div><div class="scroll" tabindex="0" role="region" aria-label="${name}"><table>${head(...cols)}<tbody id="${body}"></tbody></table></div></section>`;
 /** The visits, drawn as the program's own window. */
 export const DASHBOARD = name => html('Trunkline — Visits', `<div class="desk"><header class="menubar"><a href="${HOME}" title="Open Trunkline">${pic('logo', 16)}</a><h1>Trunkline — Visits</h1><form class="who" method="post" action="/dashboard/out">${pic('user', 16, 'silk')}<span>${esc(name)}</span><button class="link">Sign out</button></form></header>
 <div class="toolbar"><div class="tb-set"><button type="button" class="tb" id="again" title="Fetch the latest visits">${pic('refresh', 32)}<span>Refresh</span></button></div><div class="lcd counts"><div><b id="total">-</b><span>Total visits</span></div><div><b id="day">-</b><span>Last 24 hours</span></div><div><b id="unique">-</b><span>Different addresses</span></div></div><div class="tb-set"><a class="tb" href="${HOME}" title="Open Trunkline">${pic('map', 32)}<span>Open map</span></a></div></div>
-<main class="work">${panel('Recent visits', 'listed', 'recent', ['Time', 'Page', 'Address', 'Came from', 'Browser', 'Screen', 'Time zone', 'Language'])}${panel('Visits by page', 'kinds', 'pages', ['Page', 'Visits'], ' side')}</main>
+<main class="work">${panel('Recent visits', 'listed', 'recent', ['Time', 'Page', 'Address', 'Place', 'Provider', 'Came from', 'Browser', 'Screen', 'Time zone', 'Language', 'Fingerprint'])}<div class="side">${panel('Visits by page', 'kinds', 'pages', ['Page', 'Visits'])}${panel('Visit details', 'whose', 'details', ['Detail', 'Value'])}</div></main>
 <footer class="status"><span class="cell-msg" id="note" role="status">Loading...</span><span class="extra">Visits are deleted after 12 months</span><span class="extra"><i class="lamp green"></i>Signed in</span></footer></div>`, { script: SCRIPT });
