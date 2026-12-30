@@ -1,6 +1,6 @@
 {
   "name": "1.0 beta",
-  "build": 41646,
+  "build": 79404,
   "used": [
     58961,
     51690,
@@ -40,7 +40,8 @@
     82185,
     91977,
     31897,
-    41646
+    41646,
+    79404
   ],
-  "of": "r8fNjW2WTVkwlwgDh75kt496PiSSRf4ZfF3upuhM+xQ="
+  "of": "bC4t9Y/4CsI2OwKX5uEJ7D5cWHM1I1doEiJKNfnVZxo="
 }

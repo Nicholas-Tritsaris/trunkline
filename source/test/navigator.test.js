@@ -1,6 +1,6 @@
 /** The road map: the sums and words of a route, and what its page is allowed to do. navigator-route.json is a real answer of the directions service, with some points left out. Map data (c) OpenStreetMap contributors, ODbL. */
 import test from 'node:test'; import assert from 'node:assert/strict'; import { createHash } from 'node:crypto'; import { mkdtempSync, readFileSync, rmSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join } from 'node:path'; import { build } from '../build.mjs';
-import { needed, offGlass, onGlass, place, readTile, world } from '../navigator/flat.js'; import { roadStyle } from '../navigator/style.js';
+import { needed, offGlass, onGlass, parted, place, readTile, world } from '../navigator/flat.js'; import { roadStyle } from '../navigator/style.js';
 import { ahead, apart, drivesLeft, far, farWords, goesTo, isNight, lasts, makeRoute, number, onRoute, placeOf, pointAt, pointOf, towards, turnBetween, usesMiles, words } from '../navigator/route.js';
 const answer = JSON.parse(readFileSync(new URL('./navigator-route.json', import.meta.url), 'utf8')).routes[0], route = makeRoute(answer), near = (a, b, by) => assert.ok(Math.abs(a - b) <= by, `${a} is not near ${b}`);
 const step = (type, side, more = {}) => ({ type, side, name: '', ref: '', to: '', exits: '', exit: 0, after: 0, before: 0, ...more });
@@ -67,6 +67,11 @@ test('the flat map puts a place where it belongs, turned or not, and asks for no
   const v = { w: 800, h: 500, c: world([151.2153, -33.8568]), z: 15.3, b: 37, pad: { top: 200, bottom: 0, left: 0, right: 0 } }; onGlass(v, v.c).forEach((n, i) => near(n, [400, 350][i], 1e-6)); for (const p of [[0, 0], [791, 13]]) onGlass(v, offGlass(v, p)).forEach((n, i) => near(n, p[i], 1e-3));
   place(world([151.2153, -33.8568])).toArray().forEach((n, i) => near(n, [151.2153, -33.8568][i], 1e-9)); const up = onGlass({ ...v, b: 0 }, world([151.2153, -33.85])); near(up[0], 400, 1e-6); assert.ok(up[1] < 350, 'north is up'); const east = onGlass({ ...v, b: 90 }, world([151.23, -33.8568])); near(east[0], 400, 1e-6); assert.ok(east[1] < 350, 'driving east, east is up');
   assert.deepEqual(needed({ ...v, c: [.5, .5], z: 0, w: 300, h: 100, b: 0, pad: { ...v.pad, top: 0 } }), [[0, 0, 0]]); const list = needed(v); assert.ok(list.length < 12 && list.every(t => t[0] === 14) && list.some(t => t[1] === 15074 && t[2] === 9830), JSON.stringify(list));
+});
+
+test('the flat map turns the route grey up to the car and no further', () => {
+  const trip = { line: [[0, 0], [4, 0], [4, 6]], far: [0, .4, 1] }; assert.deepEqual(parted({ ...trip, behind: 0 }), [[], trip.line]); assert.deepEqual(parted({ ...trip, behind: .2 }), [[[0, 0], [2, 0]], [[2, 0], [4, 0], [4, 6]]]);
+  const [was, next] = parted({ ...trip, behind: .7 }); assert.deepEqual(was.slice(0, 2), [[0, 0], [4, 0]]); near(was[2][1], 3, 1e-9); assert.deepEqual(next, [was[2], [4, 6]]); assert.deepEqual(parted({ ...trip, behind: 1 })[1].at(-1), [4, 6]);
 });
 
 const hashes = (page, tag) => [...page.matchAll(new RegExp(`<${tag}>([\\s\\S]*?)</${tag}>`, 'g'))].map(m => `'sha256-${createHash('sha256').update(m[1]).digest('base64')}'`);

@@ -1,6 +1,6 @@
 import * as maplibre from "./maplibre/maplibre-gl.mjs";
 const $dom = (() => {
-const VERSION = typeof "Version 1.0 beta, build 41646" === 'undefined' ? '' : "Version 1.0 beta, build 41646";
+const VERSION = typeof "Version 1.0 beta, build 79404" === 'undefined' ? '' : "Version 1.0 beta, build 79404";
 function h(tag, attrs, ...kids) {
   const e = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs || {})) {
@@ -344,6 +344,9 @@ function needed(v) {
 const between = (z, zs, vs, base) => { if (z <= zs[0]) return vs[0]; for (let i = 1; i < zs.length; i++) if (z < zs[i]) { const d = zs[i] - zs[i - 1], t = base === 1 ? (z - zs[i - 1]) / d : (base ** (z - zs[i - 1]) - 1) / (base ** d - 1); return vs[i - 1] + (vs[i] - vs[i - 1]) * t; } return vs[vs.length - 1]; };
 const EDGE = [.6, 1.2, 1.9, 3, 5], canvases = new Map();
 function picture(night, id) { const key = id + night; if (!canvases.has(key)) { const [img, more] = pictures(night)[id], c = document.createElement('canvas'); c.width = img.width; c.height = img.height; c.getContext('2d').putImageData(img, 0, 0); canvases.set(key, { c, k: more.pixelRatio }); } return canvases.get(key); }
+function parted({ line, far, behind }) {
+  if (!(behind > 0)) return [[], line]; const n = Math.max(1, far.findIndex(f => f >= behind)), [a, b] = [line[n - 1], line[n]], t = Math.min(1, (behind - far[n - 1]) / (far[n] - far[n - 1] || 1)), here = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; return [[...line.slice(0, n), here], [here, ...line.slice(n)]];
+}
 function paint(x, v, dpr, tiles, trip, night) {
   const c = night ? NIGHT : DAY, [cos, sin, S] = turned(v), [mx, my] = middle(v), flat = () => x.setTransform(dpr, 0, 0, dpr, 0, 0), z = v.z;
   const on = (t, dx = 0, dy = 0) => { const k = S / 2 ** t.z / 512, ox = (t.x / 2 ** t.z - v.c[0]) * S, oy = (t.y / 2 ** t.z - v.c[1]) * S; x.setTransform(dpr * k * cos, -dpr * k * sin, dpr * k * sin, dpr * k * cos, dpr * (mx + dx + ox * cos + oy * sin), dpr * (my + dy - ox * sin + oy * cos)); return k; };
@@ -360,8 +363,8 @@ function paint(x, v, dpr, tiles, trip, night) {
   x.lineCap = 'butt'; if (z >= 9) line('rail', c.rail, between(z, [9, 14, 18], [.6, 1.4, 4], 1)); if (z >= 13) line('rail', c.land, between(z, [13, 18], [.5, 2.4], 1), [4, 4]); x.lineCap = 'round'; roads('over', true); roads('over'); x.lineCap = 'butt'; line('border', c.border, 1.4, [5, 2]); x.lineCap = 'round';
   paper('old-folds'); if (trip.rough.length) { flat(); x.beginPath(); for (const p of trip.rough) x.lineTo(...onGlass(v, p)); x.fillStyle = x.strokeStyle = c.ahead; x.globalAlpha = .13; x.fill(); x.globalAlpha = .55; x.lineWidth = 1.5; x.stroke(); x.globalAlpha = 1; }
   if (trip.line.length > 1) {
-    flat(); const at = trip.line.map(p => onGlass(v, p)), draw = (from, to) => { x.beginPath(); at.slice(from, to).forEach(p => x.lineTo(...p)); x.stroke(); }, n = trip.behind > 0 ? Math.max(1, trip.far.findIndex(f => f >= trip.behind)) : 0;
-    x.strokeStyle = c.edge; x.lineWidth = between(z, [5, 12, 16, 19], [5, 9, 17, 40], 1.5); draw(0); x.lineWidth = between(z, [5, 12, 16, 19], [3, 6, 12, 32], 1.5); if (n) { x.strokeStyle = c.behind; draw(0, n + 1); } x.strokeStyle = c.ahead; draw(n);
+    flat(); const [was, next] = parted(trip), draw = line => { x.beginPath(); for (const p of line) x.lineTo(...onGlass(v, p)); x.stroke(); };
+    x.strokeStyle = c.edge; x.lineWidth = between(z, [5, 12, 16, 19], [5, 9, 17, 40], 1.5); draw(trip.line); x.lineWidth = between(z, [5, 12, 16, 19], [3, 6, 12, 32], 1.5); x.strokeStyle = c.ahead; draw(next); if (was.length) { x.strokeStyle = c.behind; x.lineCap = 'butt'; draw(was); x.lineCap = 'round'; }
   }
   paper('old-grain'); flat(); letters(x, v, tiles, c, night);
 }
@@ -433,7 +436,7 @@ class Mark {
   setLngLat(p) { this.p = world(p); this.lay(); return this; } setRotation(d) { this.turn = d; this.lay(); return this; } addTo(map) { this.map = map; map.marks.add(this); map.box.append(this.el); this.lay(); return this; } remove() { this.map?.marks.delete(this); this.el.remove(); return this; }
   lay() { if (!this.map) return; const [x, y] = onGlass(this.map.v, this.p); this.el.style.transform = `translate(${(x + this.by[0]).toFixed(1)}px, ${(y + this.by[1]).toFixed(1)}px) translate(-50%, ${this.low ? '-100%' : '-50%'})${this.turn === null ? '' : ` rotate(${(this.turn - this.map.v.b).toFixed(1)}deg)`}`; }
 }
-return { readTile, sorted, world, place, onGlass, offGlass, needed, paint, Map2, Mark };
+return { readTile, sorted, world, place, onGlass, offGlass, needed, parted, paint, Map2, Mark };
 })();
 const $parts = (() => {
 const { turnBetween } = $route;

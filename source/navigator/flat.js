@@ -60,6 +60,10 @@ const EDGE = [.6, 1.2, 1.9, 3, 5], canvases = new Map();
 /** A picture as something a canvas can draw. */
 function picture(night, id) { const key = id + night; if (!canvases.has(key)) { const [img, more] = pictures(night)[id], c = document.createElement('canvas'); c.width = img.width; c.height = img.height; c.getContext('2d').putImageData(img, 0, 0); canvases.set(key, { c, k: more.pixelRatio }); } return canvases.get(key); }
 
+/** The route in two: what is behind the car, and what is still ahead. They meet right where the car is. */
+export function parted({ line, far, behind }) {
+  if (!(behind > 0)) return [[], line]; const n = Math.max(1, far.findIndex(f => f >= behind)), [a, b] = [line[n - 1], line[n]], t = Math.min(1, (behind - far[n - 1]) / (far[n] - far[n - 1] || 1)), here = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; return [[...line.slice(0, n), here], [here, ...line.slice(n)]];
+}
 /** Draws everything. `tiles` is a list of { z, x, y, ready }, `trip` holds the line of the route, how much of it is behind, and the circle around a rough position. */
 export function paint(x, v, dpr, tiles, trip, night) {
   const c = night ? NIGHT : DAY, [cos, sin, S] = turned(v), [mx, my] = middle(v), flat = () => x.setTransform(dpr, 0, 0, dpr, 0, 0), z = v.z;
@@ -78,8 +82,8 @@ export function paint(x, v, dpr, tiles, trip, night) {
   x.lineCap = 'butt'; if (z >= 9) line('rail', c.rail, between(z, [9, 14, 18], [.6, 1.4, 4], 1)); if (z >= 13) line('rail', c.land, between(z, [13, 18], [.5, 2.4], 1), [4, 4]); x.lineCap = 'round'; roads('over', true); roads('over'); x.lineCap = 'butt'; line('border', c.border, 1.4, [5, 2]); x.lineCap = 'round';
   paper('old-folds'); if (trip.rough.length) { flat(); x.beginPath(); for (const p of trip.rough) x.lineTo(...onGlass(v, p)); x.fillStyle = x.strokeStyle = c.ahead; x.globalAlpha = .13; x.fill(); x.globalAlpha = .55; x.lineWidth = 1.5; x.stroke(); x.globalAlpha = 1; }
   if (trip.line.length > 1) {
-    flat(); const at = trip.line.map(p => onGlass(v, p)), draw = (from, to) => { x.beginPath(); at.slice(from, to).forEach(p => x.lineTo(...p)); x.stroke(); }, n = trip.behind > 0 ? Math.max(1, trip.far.findIndex(f => f >= trip.behind)) : 0;
-    x.strokeStyle = c.edge; x.lineWidth = between(z, [5, 12, 16, 19], [5, 9, 17, 40], 1.5); draw(0); x.lineWidth = between(z, [5, 12, 16, 19], [3, 6, 12, 32], 1.5); if (n) { x.strokeStyle = c.behind; draw(0, n + 1); } x.strokeStyle = c.ahead; draw(n);
+    flat(); const [was, next] = parted(trip), draw = line => { x.beginPath(); for (const p of line) x.lineTo(...onGlass(v, p)); x.stroke(); };
+    x.strokeStyle = c.edge; x.lineWidth = between(z, [5, 12, 16, 19], [5, 9, 17, 40], 1.5); draw(trip.line); x.lineWidth = between(z, [5, 12, 16, 19], [3, 6, 12, 32], 1.5); x.strokeStyle = c.ahead; draw(next); if (was.length) { x.strokeStyle = c.behind; x.lineCap = 'butt'; draw(was); x.lineCap = 'round'; }
   }
   paper('old-grain'); flat(); letters(x, v, tiles, c, night);
 }
